@@ -372,6 +372,13 @@ input[type=range]{accent-color:var(--hot)}
 .pmi:disabled{opacity:.4;cursor:default;background:none;color:var(--fg)}
 .pmi small{font-size:11px;opacity:.7}
 .pmi.sub{padding-left:20px;font-size:12px}
+/* M S R arriba a la derecha: el centro del pad queda libre para tocar */
+.pad:not(.dpad) .pbs{top:5px;right:5px;transform:none}
+.pad:not(.dpad) .k{right:auto;left:30px;top:8px;max-width:calc(100% - 104px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#loadTxt{display:inline-block;width:128px;text-align:center;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;flex:none}
+#loadTxt.warn{border-color:var(--rec);color:#ffb3ac}
+#tap{padding-inline:7px}
+@media(max-width:1499px){#loadTxt{width:74px}}
 </style>
 
 <header class="top">
@@ -383,12 +390,14 @@ input[type=range]{accent-color:var(--hot)}
       <button class="btn tbtn" id="stop" aria-label="Parar" title="Parar"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="3.2" y="3.2" width="9.6" height="9.6" rx="1" fill="currentColor"/></svg></button>
       <button class="btn rec tbtn" id="rec" aria-label="Grabar lo que toques en el patrón" title="Grabar lo que toques en el patrón"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="currentColor"/></svg></button>
       <label class="lab">BPM <input id="bpm" type="number" min="50" max="200" step="1"></label>
+      <button class="btn" id="tap" title="Marca el tempo tocando al ritmo">Tap</button>
       <select id="sig" aria-label="Compás"><option>4/4</option><option>2/2</option><option>3/4</option><option>6/8</option><option>2/4</option></select>
       <label class="lab">Swing <input id="swing" type="range" min="0" max="0.6" step="0.01"></label>
       <button class="btn" id="metro">Metrónomo</button>
     </span>
     <span class="grp patsmid"><span class="grp" id="topPats" role="group" aria-label="Patrón"></span><button class="btn on" id="quantBtn" title="Con la música sonando, el patrón nuevo entra al empezar el siguiente compás">Cambio a tiempo</button></span>
     <span class="grp meterg">
+      <span class="chip" id="loadTxt" title="Cuánto del tiempo de cada cuadro se gasta dibujando, y los cuadros por segundo. El navegador no deja leer la CPU real.">Carga 0%</span>
       <label class="lab">Vol <input id="mvol" type="range" min="0" max="1.2" step="0.01" aria-label="Volumen general"></label>
       <canvas id="meter" width="140" height="20" role="img" aria-label="Nivel de salida" style="width:70px;height:10px;border-radius:2px;background:var(--raise)"></canvas>
     </span>
@@ -1940,6 +1949,7 @@ function drawShape(p, age){
 const order = pads.slice();
 function frame(now){
   requestAnimationFrame(frame);
+  loadStart(now);
   if (analyser){
     analyser.getFloatTimeDomainData(abuf);
     let s = 0; for (let k = 0; k < abuf.length; k++) s += abuf[k]*abuf[k];
@@ -1984,7 +1994,7 @@ function frame(now){
   }
   g.globalAlpha = 1;
   for (const k in pulse) pulse[k] *= 0.88;
-  paintLeds();
+  paintLeds(); paintHid(); loadEnd();
   if (activeLook().id === 'track'){ if (trackHud() && extra.text) drawText(); }
   else if (extra.text){ hg.clearRect(0, 0, W, H); drawText(); }
   renderGL(now);
@@ -2686,9 +2696,10 @@ function paintSong(){
     b.style.minWidth = (34 + 26*(plen[k] - 1) + (extra.pn[k] ? 8 : 0)) + 'px';
     if (extra.pn[k]){ const sm = document.createElement('small'); sm.textContent = extra.pn[k]; b.appendChild(sm); }
     /* un clic elige la parte; arrastrarla la cambia de sitio en la canción */
-    b.addEventListener('pointerdown', e => { songDrag = {idx, x:e.clientX, moved:false}; try { b.setPointerCapture(e.pointerId); } catch (err) {} });
+    b.addEventListener('pointerdown', e => { if (e.button === 2) return; songDrag = {idx, x:e.clientX, moved:false}; try { b.setPointerCapture(e.pointerId); } catch (err) {} });
     b.addEventListener('pointermove', e => { const d = songDrag; if (!d || d.idx !== idx) return; if (Math.abs(e.clientX - d.x) > 8) d.moved = true; if (d.moved){ b.classList.add('drag'); b.style.transform = 'translateX(' + (e.clientX - d.x) + 'px)'; b.style.zIndex = 2; } });
     b.addEventListener('pointercancel', () => { songDrag = null; paintSong(); });
+    b.addEventListener('contextmenu', e => { e.preventDefault(); songDrag = null; songMenu(idx, e.clientX, e.clientY); });
     b.addEventListener('pointerup', e => {
       const d = songDrag; songDrag = null; if (!d || d.idx !== idx) return;
       if (!d.moved){ songSel = songSel === idx ? -1 : idx; pickPat(k); paintSong(); return; }
@@ -3607,6 +3618,99 @@ requestAnimationFrame(frame);
   show(t0 >= 0 && t0 < 3 ? t0 : 0);
   window.golpeTab = show;
 }
+/* carga: el navegador no da la CPU, así que se mide cuánto del tiempo de un cuadro se va en dibujar, y los cuadros por segundo */
+let ldT0 = 0, ldLast = 0, ldMs = 0, ldFps = 60, ldPaint = 0;
+function loadStart(now){ ldT0 = performance.now(); if (ldLast){ const d = now - ldLast; if (d > 0 && d < 1000) ldFps = ldFps*0.9 + (1000/d)*0.1; } ldLast = now; }
+function loadEnd(){
+  const t = performance.now(); ldMs = ldMs*0.9 + (t - ldT0)*0.1;
+  if (t - ldPaint < 500) return; ldPaint = t;
+  const pct = Math.min(999, Math.round(ldMs/(1000/60)*100)), el = $('#loadTxt'), wide = innerWidth >= 1500;
+  el.textContent = (wide ? 'Carga ' : '') + pct + '%' + (wide ? ' · ' + Math.round(ldFps) + ' fps' : ' ' + Math.round(ldFps) + 'f'); el.classList.toggle('warn', pct > 70 || ldFps < 45);
+}
+/* tap tempo: cuatro toques o más y el BPM sigue el promedio */
+let taps = [];
+$('#tap').addEventListener('click', () => {
+  const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift();
+  if (taps.length >= 3){ const d = (taps[taps.length - 1] - taps[0])/(taps.length - 1); pushUndo(); bpm = clamp(Math.round(60000/d), 50, 200); $('#bpm').value = bpm; applyAudioFx(); save(); }
+});
+/* luces RGB de la Mikro MK3 por HID (experimental): cada pad con el color de su clip, tenue si tiene clip y fuerte al sonar */
+let hidDev = null, hidLast = '', hidT = 0;
+const HIDCOL = [[0,1],[22,2],[34,3],[46,4],[58,5],[82,6],[125,7],[152,8],[180,9],[195,10],[225,11],[252,12],[268,13],[282,14],[300,15],[330,16]];
+function hidColor(h){ let best = 1, bd = 999; HIDCOL.forEach(c => { let d = Math.abs(c[0] - h); d = Math.min(d, 360 - d); if (d < bd){ bd = d; best = c[1]; } }); return best; }
+async function hidLights(){
+  if (hidDev){ try { await hidDev.sendReport(0x80, new Uint8Array(80)); await hidDev.close(); } catch (e) {} hidDev = null; toast('Luces RGB apagadas.'); return; }
+  if (!navigator.hid){ toast('Este navegador no tiene acceso HID. Usa Chrome en la laptop.'); return; }
+  try {
+    const ds = await navigator.hid.requestDevice({filters:[{vendorId:0x17cc, productId:0x1700}]});
+    if (!ds.length){ toast('No elegiste ningún aparato. Esto solo sirve con la Maschine Mikro MK3.'); return; }
+    if (!ds[0].opened) await ds[0].open();
+    hidDev = ds[0]; hidLast = ''; toast('Luces RGB conectadas (experimental). Si los colores salen en otros pads, dímelo.');
+  } catch (e) { hidDev = null; toast('No pude abrir la Mikro: ' + (e && e.message ? e.message : 'acceso denegado') + '. Puede que el programa de Native Instruments la tenga ocupada.'); }
+}
+function paintHid(){
+  if (!hidDev || !hidDev.opened) return;
+  const now = performance.now(); if (now - hidT < 40) return;
+  const b = new Uint8Array(80);
+  for (let i = 0; i < NPAD; i++){ const p = pads[i]; if (!p.kind) continue; b[39 + (3 - Math.floor(i/4))*4 + i % 4] = (hidColor(p.hue) << 2) | (p.lit > 0.3 || p.playing ? 3 : 0); }
+  const key = b.slice(39, 55).join(','); if (key === hidLast) return; hidLast = key; hidT = now;
+  hidDev.sendReport(0x80, b).catch(() => { hidDev = null; });
+}
+/* menú genérico de clic derecho */
+function ctxMenu(x, y, title, build){
+  peekHide(); const m = $('#padMenu'); m.textContent = '';
+  const h = document.createElement('h3'); h.textContent = title; m.appendChild(h);
+  const add = (label, fn, off) => { const b = document.createElement('button'); b.className = 'pmi'; b.setAttribute('role', 'menuitem'); b.textContent = label; b.disabled = !!off; b.addEventListener('click', e => { e.stopPropagation(); closePadMenu(); fn(); }); m.appendChild(b); };
+  build(add, () => m.appendChild(document.createElement('hr')));
+  m.hidden = false; m.style.left = '0px'; m.style.top = '0px'; const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px'; m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+}
+function patMenu(k, x, y){
+  ctxMenu(x, y, 'Patrón ' + LET[k] + (extra.pn[k] ? ' · ' + extra.pn[k] : ''), (add, hr) => {
+    add('Ir a este patrón', () => pickPat(k), k === pat);
+    add('Añadir a la canción', () => { pushUndo(); song.push(k); paintSong(); save(); toast('Patrón ' + LET[k] + ' añadido al final de la canción.'); });
+    add('Copiar aquí el patrón ' + LET[pat], () => { pushUndo(); patterns[k] = patterns[pat].map(r => r.slice()); autos[k] = JSON.parse(JSON.stringify(autos[pat])); plen[k] = plen[pat]; paintSong(); save(); toast('Patrón ' + LET[pat] + ' copiado en ' + LET[k] + '.'); }, k === pat);
+    add('Cambiar nombre', () => { if (k !== pat) setPat(k); const pn = $('#patName'); pn.focus(); pn.select(); });
+    hr();
+    [1, 2, 4].forEach(n => add(n + (n === 1 ? ' compás' : ' compases'), () => { if (k === pat) setLen(n); else { pushUndo(); plen[k] = n; paintSong(); save(); } }, plen[k] === n));
+    hr();
+    add('Borrar sus notas', () => { pushUndo(); patterns[k].forEach(r => r.fill(0)); autos[k] = {}; paintSteps(); paintSong(); if (k === pat) paintPanel(); save(); toast('Patrón ' + LET[k] + ' vaciado. Puedes deshacerlo.'); }, !hasNotes(k));
+  });
+}
+function songMenu(idx, x, y){
+  const k = song[idx];
+  ctxMenu(x, y, 'Parte ' + (idx + 1) + ' · patrón ' + LET[k], (add, hr) => {
+    const mv = to => { pushUndo(); song.splice(to, 0, song.splice(idx, 1)[0]); songSel = to; paintSong(); save(); };
+    add('Duplicar esta parte', () => { pushUndo(); song.splice(idx + 1, 0, k); songSel = idx + 1; paintSong(); save(); });
+    add('Mover al inicio', () => mv(0), idx === 0);
+    add('Mover al final', () => mv(song.length - 1), idx === song.length - 1);
+    hr();
+    add('Quitar de la canción', () => { pushUndo(); song.splice(idx, 1); songSel = -1; paintSong(); save(); });
+  });
+}
+function stageMenu(x, y){
+  ctxMenu(x, y, 'Video', (add, hr) => {
+    Object.keys(RATIOS).forEach(r => add('Formato ' + r, () => { setRatio(r); save(); }, ratio === r));
+    hr();
+    add(framing ? 'Dejar de encuadrar' : 'Encuadrar el video del pad', () => $('#frameBtn').click());
+    add('Abrir en el escenario', () => $('#stageBtn').click());
+    add('Pantalla completa', () => $('#full').click());
+    add('Separar el video', () => $('#detach').click());
+  });
+}
+function mikroMenu(x, y){
+  ctxMenu(x, y, 'Mikro', (add, hr) => {
+    add(hidDev ? 'Apagar luces RGB' : 'Luces RGB con el color de cada pad (experimental)', hidLights);
+    add('Calibrar pads', () => $('#calib').click());
+    hr();
+    add('Olvidar perillas asignadas', () => { extra.cc = {}; save(); toast('Perillas de la Mikro desasignadas.'); }, !Object.keys(extra.cc).length);
+    add('Olvidar la calibración de pads', () => { Object.keys(noteMap).forEach(k => delete noteMap[k]); save(); toast('Calibración borrada: vuelve el orden de fábrica.'); }, !Object.keys(noteMap).length);
+  });
+}
+['#midiBtn', '#midiTxt'].forEach(q => $(q).addEventListener('contextmenu', e => { e.preventDefault(); mikroMenu(e.clientX, e.clientY); }));
+$('#midiTxt').addEventListener('click', e => mikroMenu(e.clientX, e.clientY)); $('#midiTxt').style.cursor = 'pointer';
+$('#stage').addEventListener('contextmenu', e => { e.preventDefault(); stageMenu(e.clientX, e.clientY); });
+['#pats', '#topPats', '#rackPats'].forEach(q => Array.from($(q).children).forEach((b, k) => b.addEventListener('contextmenu', e => { e.preventDefault(); patMenu(k, e.clientX, e.clientY); })));
+let padClip = null;
 /* menú del pad: clic derecho sobre cualquier pad o canal de batería */
 function closePadMenu(){ $('#padMenu').hidden = true; }
 function padMenu(i, x, y){
@@ -3628,6 +3732,13 @@ function padMenu(i, x, y){
   add('Cargar clip…', () => $('#file').click());
   add('Cambiar nombre', () => { if (window.golpeTab) window.golpeTab(0); const ni = $('#padNameIn'); ni.focus(); ni.select(); }, {off:!has});
   add('Cortar en pads', () => { if (window.golpeTab) window.golpeTab(0); $('#slice').click(); }, {off:!has});
+  hr();
+  add(p.loop ? 'Quitar loop' : 'Loop', () => $('#loop').click(), {off:!has});
+  add(p.rev ? 'Quitar reversa' : 'Reversa', () => $('#rev').click(), {off:!has});
+  add(p.hold ? 'Quitar mantener' : 'Mantener', () => $('#hold').click(), {off:!has});
+  hr();
+  add('Copiar pad', () => { padClip = padState(pads[i]); toast(pname(i) + ' copiado. Clic derecho en otro pad para pegarlo.'); }, {off:!has});
+  add('Pegar pad', () => { pushUndo(); ownHere(i); stopPad(i); loadState(i, padClip); paintPad(i); paintPanel(); paintSteps(); toast('Pegado en ' + pname(i).toLowerCase() + '.'); }, {off:!padClip});
   hr();
   add(p.mute ? 'Quitar mute' : 'Mute', () => toggleMute(i), {off:!has});
   add(p.solo ? 'Quitar solo' : 'Solo', () => toggleSolo(i), {off:!has});
@@ -3683,6 +3794,7 @@ window.golpeDebug.crop = (i, c) => { pads[i].crop = c; };
 window.golpeDebug.extra = () => JSON.stringify(extra); window.golpeDebug.peak = () => mPeak; window.golpeDebug.duck = () => duckBus ? duckBus.gain.value : -1;
 window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
 window.golpeDebug.lane = (i, k) => { const a = autos[pat][i + ':' + k]; return a ? a.slice(0, 16).map(v => v == null ? '·' : v).join(' ') : '(vacía)'; };
+window.golpeDebug.hidFake = () => { hidLast = ''; hidDev = {opened:true, sendReport:(id, b) => { window.__hid = [id, Array.from(b)]; return Promise.resolve(); }, close:() => Promise.resolve()}; };
 window.golpeDebug.midi = (a, b, c) => onMidi({data:[a, b, c]});
 
 /* autoguardado: cada pocos segundos guarda la sesión completa en este navegador y la recupera al abrir.
