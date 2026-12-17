@@ -345,12 +345,27 @@ input[type=range]{accent-color:var(--hot)}
 .knobs{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 #clipInfo:empty{visibility:hidden}
 .pad.dpad{gap:5px;padding:4px 5px}.dpad .n{font-size:9px}.dpad .nm{flex:1;font-size:11px}.dpad .pb{width:15px}
+
+/* barra en dos filas: en pantallas anchas nada baja a una tercera */
+.mark .ver{font-family:var(--num);font-size:10.5px;font-weight:500;color:var(--hot);border:1px solid #3a3a42;border-radius:4px;padding:1px 5px;margin-left:2px;align-self:center}
+#midiTxt{width:150px}#calib{width:124px}#stageBtn{width:112px}#midiBtn{width:118px}#autoTxt{width:112px}#fileLink{width:96px}
+#projName{width:150px}#projList{width:160px}
+@media(min-width:1240px){
+  .tr{flex-wrap:nowrap}
+  .tr .grp{flex-wrap:nowrap;flex:none}
+  .tr .grp:has(#projName){flex:1 1 auto;min-width:0}
+  #projName{flex:1 1 90px;min-width:70px;width:auto;max-width:190px}#projList{flex:1 1 110px;min-width:90px;width:auto;max-width:200px}
+  .tr .grp:has(#bpm){flex:0 1 auto;min-width:0}
+  .lab:has(#swing){min-width:0;flex:0 1 auto}.lab #swing{width:clamp(40px,6vw,90px)}
+  .lab:has(#mvol) #mvol{width:clamp(50px,6vw,100px)}
+  .tr .patsmid{margin-inline:auto}
+}
 </style>
 
 <header class="top">
   <div class="tb">
     <div class="tr">
-    <span class="mark"><svg class="mk" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="5.6" cy="16" r="4.6" fill="#ffb23e"/><circle cx="26.4" cy="16" r="4.6" fill="#ffb23e"/><circle cx="5.6" cy="16" r="2.1" fill="#f6e3c0"/><circle cx="26.4" cy="16" r="2.1" fill="#f6e3c0"/><circle cx="16" cy="16.5" r="11" fill="#ffb23e"/><circle cx="12.3" cy="15.4" r="4.5" fill="#f6e3c0"/><circle cx="19.7" cy="15.4" r="4.5" fill="#f6e3c0"/><ellipse cx="16" cy="21.2" rx="6.6" ry="5" fill="#f6e3c0"/><circle cx="12.6" cy="15.6" r="1.35" fill="#17161a"/><circle cx="19.4" cy="15.6" r="1.35" fill="#17161a"/><path d="M12.4 21.3q3.6 2.6 7.2 0" fill="none" stroke="#17161a" stroke-width="1.3" stroke-linecap="round"/><path d="M6.2 10.6Q16 .8 25.8 10.6q-1.3 2.5-3.5.7-.5 3.9-2.7 1.1-.9-1.3-1.9-.1-1.7 2.2-3.2-.2-1.3-1.9-2.6.2-1.9 2.6-2.5-1-2 1.4-3.2-.7z" fill="#fff"/></svg><span>Monkey<i>Milk</i></span></span>
+    <span class="mark"><svg class="mk" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="5.6" cy="16" r="4.6" fill="#ffb23e"/><circle cx="26.4" cy="16" r="4.6" fill="#ffb23e"/><circle cx="5.6" cy="16" r="2.1" fill="#f6e3c0"/><circle cx="26.4" cy="16" r="2.1" fill="#f6e3c0"/><circle cx="16" cy="16.5" r="11" fill="#ffb23e"/><circle cx="12.3" cy="15.4" r="4.5" fill="#f6e3c0"/><circle cx="19.7" cy="15.4" r="4.5" fill="#f6e3c0"/><ellipse cx="16" cy="21.2" rx="6.6" ry="5" fill="#f6e3c0"/><circle cx="12.6" cy="15.6" r="1.35" fill="#17161a"/><circle cx="19.4" cy="15.6" r="1.35" fill="#17161a"/><path d="M12.4 21.3q3.6 2.6 7.2 0" fill="none" stroke="#17161a" stroke-width="1.3" stroke-linecap="round"/><path d="M6.2 10.6Q16 .8 25.8 10.6q-1.3 2.5-3.5.7-.5 3.9-2.7 1.1-.9-1.3-1.9-.1-1.7 2.2-3.2-.2-1.3-1.9-2.6.2-1.9 2.6-2.5-1-2 1.4-3.2-.7z" fill="#fff"/></svg><span>Monkey<i>Milk</i></span><small class="ver" id="verMark"></small></span>
     <span class="grp">
       <button class="btn tbtn" id="play" aria-label="Reproducir" title="Reproducir (espacio)"><svg class="ip" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4 2.2v11.6l9.4-5.8z" fill="currentColor"/></svg><svg class="ipa" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="3.4" y="2.6" width="3.4" height="10.8" rx=".8" fill="currentColor"/><rect x="9.2" y="2.6" width="3.4" height="10.8" rx=".8" fill="currentColor"/></svg></button>
       <button class="btn tbtn" id="stop" aria-label="Parar" title="Parar"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="3.2" y="3.2" width="9.6" height="9.6" rx="1" fill="currentColor"/></svg></button>
@@ -378,17 +393,15 @@ input[type=range]{accent-color:var(--hot)}
       <input id="projFile" type="file" accept=".golpe" hidden>
       <span class="chip" id="autoTxt">Autoguardado activo</span>
     </span>
-    <span class="grp right">
-      <button class="btn" id="undo" disabled>Deshacer</button>
-      <button class="btn" id="redo" disabled>Rehacer</button>
-    </span>
-    </div>
-    <div class="tr">
-    <span class="grp">
+    <span class="grp midig">
       <span class="chip" id="midiTxt">Sin Mikro</span>
       <button class="btn" id="midiBtn">Conectar Mikro</button>
       <button class="btn" id="calib">Calibrar pads</button>
       <button class="btn" id="stageBtn" title="Abre una ventana solo con el video, para el proyector o la segunda pantalla">Escenario</button>
+    </span>
+    <span class="grp right">
+      <button class="btn" id="undo" disabled>Deshacer</button>
+      <button class="btn" id="redo" disabled>Rehacer</button>
     </span>
     </div>
   </div>
@@ -3588,7 +3601,7 @@ const VERS = [
   ['1.0', '17 dic 2026', 'Nace MonkeyMilk: nombre y logo nuevos, publicado en GitHub.'],
   ['0.9', 'dic 2026', 'Golpe: secuenciador de barras, patrones con color, clips por patrón, estilos tipo TouchDesigner.']
 ];
-$('#verNow').textContent = 'v' + VERS[0][0];
+$('#verNow').textContent = 'v' + VERS[0][0]; $('#verMark').textContent = 'v' + VERS[0][0];
 VERS.forEach(v => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = 'v' + v[0] + ' · ' + v[1]; li.appendChild(b); li.appendChild(document.createTextNode(' ' + v[2])); $('#verList').appendChild(li); });
 $('#verBtn').addEventListener('click', () => { const l = $('#verList'); l.hidden = !l.hidden; $('#verBtn').setAttribute('aria-expanded', l.hidden ? 'false' : 'true'); if (!l.hidden) l.scrollIntoView({block:'nearest'}); });
 window.golpeDebug = () => ({level, layers: layers.length, look: activeLook().id, vt: pads.filter(p => p.video).map(p => +p.video.currentTime.toFixed(2))});
@@ -3627,7 +3640,7 @@ async function autosave(){
     undoStack.concat(redoStack).forEach(h => h.pads.forEach(q => { if (q.file) live.add(fkey(q.file)); }));
     for (const k of Array.from(stored)){ if (!live.has(k)){ await dbOp('readwrite', st => st.delete(k), 'files'); stored.delete(k); } }
     autoSig = s;
-    chip.textContent = 'Autoguardado ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); chip.classList.add('ok');
+    chip.textContent = 'Auto ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); chip.classList.add('ok');
   } catch (e) {
     chip.textContent = 'Sin autoguardado: usa Bajar proyecto'; chip.classList.remove('ok');
   }
