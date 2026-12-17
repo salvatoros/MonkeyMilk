@@ -2975,7 +2975,8 @@ function syncKnobs(){ document.querySelectorAll('.kf input').forEach(paintKnob);
 function knobify(inp){
   const kn = inp.parentNode.querySelector('.kn'); let y0 = 0, v0 = 0, on = false;
   const set = v => { const st = +inp.step || 0.01, mn = +inp.min, mx = +inp.max; v = clamp(Math.round(v/st)*st, mn, mx); if (v !== +inp.value){ inp.value = v; inp.dispatchEvent(new Event('input', {bubbles:true})); } paintKnob(inp); };
-  kn.addEventListener('pointerdown', e => { if (inp.disabled) return; e.preventDefault(); on = true; y0 = e.clientY; v0 = +inp.value; try { kn.setPointerCapture(e.pointerId); } catch (err) {} inp.focus(); });
+  kn.addEventListener('contextmenu', e => { e.preventDefault(); if (!inp.disabled) knobMenu(inp, e.clientX, e.clientY); });
+  kn.addEventListener('pointerdown', e => { if (inp.disabled || e.button === 2) return; e.preventDefault(); on = true; y0 = e.clientY; v0 = +inp.value; try { kn.setPointerCapture(e.pointerId); } catch (err) {} inp.focus(); });
   kn.addEventListener('pointermove', e => { if (on) set(v0 + (y0 - e.clientY)/(e.shiftKey ? 600 : 150)*(+inp.max - +inp.min)); });
   kn.addEventListener('pointerup', () => { on = false; }); kn.addEventListener('pointercancel', () => { on = false; });
   kn.addEventListener('dblclick', () => { if (!inp.disabled) set(+(inp.dataset.def || 0)); });
@@ -3635,6 +3636,31 @@ function padMenu(i, x, y){
   m.hidden = false; place();
   const first = m.querySelector('.pmi:not(:disabled)'); if (first) first.focus({preventScroll:true});
 }
+/* menú de una perilla: clic derecho escribe una automatización para ese pad en el patrón actual */
+function knobMenu(inp, x, y){
+  const m = $('#padMenu'), k = inp.dataset.auto || '', key = sel + ':' + k, name = (inp.parentNode.querySelector('span:last-of-type') || {}).textContent || 'perilla'; m.textContent = '';
+  const add = (label, fn, off) => { const b = document.createElement('button'); b.className = 'pmi'; b.setAttribute('role', 'menuitem'); b.textContent = label; b.disabled = !!off; b.addEventListener('click', e => { e.stopPropagation(); closePadMenu(); fn(); }); m.appendChild(b); };
+  const h = document.createElement('h3'); h.textContent = name.replace(/ [+−-]?\d.*$/, '') + ' · ' + pname(sel).toLowerCase(); m.appendChild(h);
+  const mn = +inp.min, mx = +inp.max, st = +inp.step || 0.01, T = total(), fit = v => { v = clamp(v, mn, mx); return k === 'pitch' ? Math.round(v) : +(Math.round(v/st)*st).toFixed(3); };
+  const write = (label, fn) => add(label, () => {
+    pushUndo(); const arr = new Array(MAXS).fill(null); fn(arr); autos[pat][key] = arr; paintAuto(); save();
+    if (!rackEl.hidden) drawRoll();
+    toast('Automatización "' + label.toLowerCase() + '" escrita en el patrón ' + LET[pat] + '. Pulsa Play para oírla.');
+  }, !k);
+  const tones = [-12, -7, -5, -2, 0, 3, 5, 7, 10, 12];
+  write('Al azar', arr => { let last = null; for (let q = 0; q < T; q += 2){ let v; do { v = k === 'pitch' ? tones[Math.floor(Math.random()*tones.length)] : fit(mn + Math.random()*(mx - mn)); } while (v === last && mx > mn); arr[q] = last = v; } });
+  write('Al azar suave', arr => { let v = mn + (mx - mn)*Math.random(); for (let q = 0; q < T; q++){ v = clamp(v + (Math.random() - 0.5)*(mx - mn)*0.3, mn, mx); arr[q] = fit(v); } });
+  write('Onda', arr => { for (let q = 0; q < T; q++) arr[q] = fit((mn + mx)/2 + (mx - mn)/2*Math.sin(2*Math.PI*q/SL - Math.PI/2)); });
+  write('Subida por compás', arr => { for (let q = 0; q < T; q++) arr[q] = fit(mn + (mx - mn)*(q % SL)/(SL - 1)); });
+  write('Bajada por compás', arr => { for (let q = 0; q < T; q++) arr[q] = fit(mx - (mx - mn)*(q % SL)/(SL - 1)); });
+  write('Golpes a tiempo', arr => { for (let q = 0; q < T; q++) arr[q] = fit(q % GRP === 0 ? mx : mn + (mx - mn)*0.15); });
+  m.appendChild(document.createElement('hr'));
+  add('Borrar su automatización', () => { pushUndo(); delete autos[pat][key]; paintAuto(); save(); if (!rackEl.hidden) drawRoll(); toast('Automatización borrada.'); }, !k || !autos[pat][key]);
+  add('Volver al valor inicial', () => { inp.value = inp.dataset.def || 0; inp.dispatchEvent(new Event('input', {bubbles:true})); });
+  if (!k){ const n = document.createElement('p'); n.className = 'note'; n.style.margin = '4px 9px'; n.textContent = 'Esta perilla no admite automatización.'; m.appendChild(n); }
+  m.hidden = false; m.style.left = '0px'; m.style.top = '0px'; const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px'; m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+}
 window.addEventListener('pointerdown', e => { const m = $('#padMenu'); if (!m.hidden && !m.contains(e.target)) closePadMenu(); }, true);
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#padMenu').hidden){ closePadMenu(); e.stopPropagation(); } }, true);
 window.addEventListener('resize', closePadMenu); window.addEventListener('blur', closePadMenu);
@@ -3656,6 +3682,7 @@ window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[
 window.golpeDebug.crop = (i, c) => { pads[i].crop = c; };
 window.golpeDebug.extra = () => JSON.stringify(extra); window.golpeDebug.peak = () => mPeak; window.golpeDebug.duck = () => duckBus ? duckBus.gain.value : -1;
 window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
+window.golpeDebug.lane = (i, k) => { const a = autos[pat][i + ':' + k]; return a ? a.slice(0, 16).map(v => v == null ? '·' : v).join(' ') : '(vacía)'; };
 window.golpeDebug.midi = (a, b, c) => onMidi({data:[a, b, c]});
 
 /* autoguardado: cada pocos segundos guarda la sesión completa en este navegador y la recupera al abrir.
