@@ -395,6 +395,24 @@ body.djon{padding-bottom:196px}
 .djmix .xf{width:100%;height:26px}
 .djmix .ends{display:flex;justify-content:space-between;font-size:11px;font-weight:700}.djmix .ends span:first-child{color:#4fb3ff}.djmix .ends span:last-child{color:#ff5fa8}
 @media(max-width:919px){.djdock{grid-template-columns:1fr;position:static;padding-left:16px}body.djon{padding-bottom:0}}
+
+/* patrones con nombre, vacíos apagados, vista previa y renombrado en el sitio */
+#pats{flex-basis:100%;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+#pats .pbtn{width:auto;min-width:0;padding:3px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.15}
+#pats .pbtn small{font-size:9.5px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+#rackPats .pbtn{width:auto;min-width:34px;max-width:132px;padding-inline:9px;overflow:hidden;text-overflow:ellipsis}
+.pbtn.void:not(.on){opacity:.45}
+.ppeek{position:fixed;z-index:38;pointer-events:none;width:276px;padding:8px;border-radius:8px;background:linear-gradient(180deg,#1d1d22,#141417);border:1px solid #3a3a42;border-top:3px solid var(--c);box-shadow:0 14px 38px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:6px}
+.ppeek h3{margin:0;font-size:13px;font-weight:700;color:var(--fg);letter-spacing:0;text-transform:none}
+.ppeek .meta{margin:0;font-size:11px;color:var(--dim)}
+.ppeek canvas.grid{display:block;width:100%;height:40px;border-radius:4px}
+.ppeek .thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.ppeek .thumbs:empty{display:none}
+.ppeek .thumbs div{display:flex;flex-direction:column;gap:2px;min-width:0;border-top:2px solid var(--c)}
+.ppeek .thumbs canvas{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:0 0 3px 3px}
+.ppeek .thumbs span{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.patren{position:fixed;z-index:41;display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:linear-gradient(180deg,#1d1d22,#141417);border:1px solid #3a3a42;border-left:4px solid var(--c);box-shadow:0 14px 38px rgba(0,0,0,.65)}
+.patren span{font-size:12px;font-weight:700;white-space:nowrap}.patren input{width:150px}
 </style>
 
 <header class="top">
@@ -494,7 +512,7 @@ body.djon{padding-bottom:196px}
       <div class="row">
         <span class="row" id="pats"></span>
         <button class="btn" id="dup">Duplicar</button>
-        <input id="patName" type="text" maxlength="14" placeholder="Nombre: Intro, Coro…" aria-label="Nombre del patrón" style="width:150px">
+        <input id="patName" type="text" maxlength="14" placeholder="Nombre: Intro, Coro…" aria-label="Nombre del patrón" style="width:150px" title="También puedes hacer doble clic en el botón de un patrón para nombrarlo">
         <button class="btn on" id="rackOpen">Abrir secuenciador</button>
         <button class="btn" id="clear">Borrar patrón</button>
       </div>
@@ -646,6 +664,8 @@ body.djon{padding-bottom:196px}
 </section>
 <div class="peek" id="peek" hidden><canvas width="320" height="180"></canvas><span></span></div>
 <section class="djdock" id="dj" hidden aria-label="Modo DJ"><div class="deck" id="deckA"></div><div class="djmix" id="djMix"></div><div class="deck" id="deckB"></div></section>
+<div class="ppeek" id="ppeek" hidden><h3></h3><p class="meta"></p><canvas class="grid" width="520" height="80"></canvas><div class="thumbs"></div></div>
+<div class="patren" id="patRen" hidden><span></span><input type="text" maxlength="14" placeholder="Intro, Coro, Final…" aria-label="Nombre del patrón"></div>
 <div class="pmenu" id="padMenu" role="menu" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -2133,8 +2153,11 @@ function paintPats(){
   for (let k = 0; k < NP; k++) [patsEl.children[k], $('#rackPats').children[k], $('#topPats').children[k]].forEach(b => {
     if (!b) return;
     const left = k === queued ? Math.max(1, Math.ceil((SL - ((uiStep < 0 ? 0 : uiStep) % SL))/GRP)) : 0;
-    b.textContent = LET[k] + (left ? ' ' + left : ''); b.classList.toggle('q', k === queued);
-    b.classList.add('pbtn'); b.classList.toggle('on', k === pat); b.setAttribute('aria-pressed', k === pat ? 'true' : 'false'); b.title = extra.pn[k] ? 'Patrón ' + LET[k] + ' · ' + extra.pn[k] : 'Patrón ' + LET[k]; b.style.setProperty('--c', pcol(k));
+    const nm = extra.pn[k], where = b.parentNode.id;
+    b.textContent = LET[k] + (left ? ' ' + left : '') + (where === 'rackPats' && nm ? ' · ' + nm : '');
+    if (where === 'pats'){ const sm = document.createElement('small'); sm.textContent = nm || '—'; b.appendChild(sm); }
+    b.classList.toggle('q', k === queued); b.classList.toggle('void', k !== pat && !hasNotes(k));
+    b.classList.add('pbtn'); b.classList.toggle('on', k === pat); b.setAttribute('aria-pressed', k === pat ? 'true' : 'false'); b.removeAttribute('title'); b.setAttribute('aria-label', 'Patrón ' + LET[k] + (nm ? ', ' + nm : '') + (hasNotes(k) ? '' : ', vacío')); b.style.setProperty('--c', pcol(k));
   });
   document.documentElement.style.setProperty('--pc', pcol(pat));
   { const pn = $('#patName'); if (document.activeElement !== pn) pn.value = extra.pn[pat] || ''; }
@@ -3835,7 +3858,7 @@ function patMenu(k, x, y){
     add('Ir a este patrón', () => pickPat(k), k === pat);
     add('Añadir a la canción', () => { pushUndo(); song.push(k); paintSong(); save(); toast('Patrón ' + LET[k] + ' añadido al final de la canción.'); });
     add('Copiar aquí el patrón ' + LET[pat], () => { pushUndo(); patterns[k] = patterns[pat].map(r => r.slice()); autos[k] = JSON.parse(JSON.stringify(autos[pat])); plen[k] = plen[pat]; paintSong(); save(); toast('Patrón ' + LET[pat] + ' copiado en ' + LET[k] + '.'); }, k === pat);
-    add('Cambiar nombre', () => { if (k !== pat) setPat(k); const pn = $('#patName'); pn.focus(); pn.select(); });
+    add('Cambiar nombre', () => renamePat(k, x, y));
     hr();
     [1, 2, 4].forEach(n => add(n + (n === 1 ? ' compás' : ' compases'), () => { if (k === pat) setLen(n); else { pushUndo(); plen[k] = n; paintSong(); save(); } }, plen[k] === n));
     hr();
@@ -3875,7 +3898,55 @@ function mikroMenu(x, y){
 ['#midiBtn', '#midiTxt'].forEach(q => $(q).addEventListener('contextmenu', e => { e.preventDefault(); mikroMenu(e.clientX, e.clientY); }));
 $('#midiTxt').addEventListener('click', e => mikroMenu(e.clientX, e.clientY)); $('#midiTxt').style.cursor = 'pointer';
 $('#stage').addEventListener('contextmenu', e => { e.preventDefault(); stageMenu(e.clientX, e.clientY); });
-['#pats', '#topPats', '#rackPats'].forEach(q => Array.from($(q).children).forEach((b, k) => b.addEventListener('contextmenu', e => { e.preventDefault(); patMenu(k, e.clientX, e.clientY); })));
+['#pats', '#topPats', '#rackPats'].forEach(q => Array.from($(q).children).forEach((b, k) => {
+  b.addEventListener('contextmenu', e => { e.preventDefault(); ppeekHide(); patMenu(k, e.clientX, e.clientY); });
+  b.addEventListener('dblclick', e => { e.preventDefault(); const r = b.getBoundingClientRect(); renamePat(k, r.left, r.bottom + 4); });
+  b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !e.buttons) ppeekShow(k, b); });
+  b.addEventListener('pointerleave', ppeekHide); b.addEventListener('pointerdown', ppeekHide);
+}));
+/* nombrar un patrón ahí mismo: doble clic en su botón, o clic derecho y Cambiar nombre */
+function renamePat(k, x, y){
+  ppeekHide(); closePadMenu();
+  const box = $('#patRen'), inp = box.querySelector('input'); box.querySelector('span').textContent = 'Patrón ' + LET[k]; box.style.setProperty('--c', pcol(k));
+  inp.value = extra.pn[k] || ''; box.hidden = false;
+  const r = box.getBoundingClientRect(); box.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px'; box.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  inp.focus(); inp.select();
+  const done = save_ => { if (box.hidden) return; box.hidden = true; inp.onkeydown = null; inp.onblur = null; if (save_){ extra.pn[k] = inp.value.trim().slice(0, 14); paintPats(); paintSong(); save(); if (!rackEl.hidden) paintRack(); } };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); };
+  inp.onblur = () => done(true);
+}
+/* vista previa de un patrón al pasar el ratón: nombre, clips que usa y su ritmo */
+let ppT = 0, ppK = -1;
+function ppeekHide(){ clearTimeout(ppT); ppK = -1; $('#ppeek').hidden = true; }
+function ppeekShow(k, anchor){
+  clearTimeout(ppT); ppK = k;
+  ppT = setTimeout(() => {
+    if (ppK !== k || !$('#padMenu').hidden || !$('#patRen').hidden) return;
+    syncOut();
+    const el = $('#ppeek'), T = SL*plen[k], used = [];
+    for (let j = 0; j < N; j++){ const i = (j + NPAD) % N; if (patterns[k][i].slice(0, T).some(v => v)) used.push(i); }
+    const st = i => over[k][i] || (over[pat][i] && base[i] ? base[i] : pads[i]);
+    el.style.setProperty('--c', pcol(k));
+    el.querySelector('h3').textContent = 'Patrón ' + LET[k] + (extra.pn[k] ? ' · ' + extra.pn[k] : '');
+    el.querySelector('.meta').textContent = used.length ? plen[k] + (plen[k] === 1 ? ' compás · ' : ' compases · ') + used.length + (used.length === 1 ? ' sonido' : ' sonidos') + (Object.keys(over[k]).length ? ' · con clips propios' : '') : 'Vacío: todavía no tiene notas';
+    const cv = el.querySelector('canvas.grid'), x = cv.getContext('2d'), w = cv.width, h = cv.height; x.clearRect(0, 0, w, h);
+    x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, w, h);
+    for (let q = 0; q < T; q += GRP){ x.fillStyle = q % SL === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)'; x.fillRect(Math.round(q/T*w), 0, 1, h); }
+    const rh = Math.max(3, Math.min(10, Math.floor(h/Math.max(1, used.length))));
+    used.forEach((i, r) => { x.fillStyle = 'hsl(' + pads[i].hue + ' 80% 62%)'; for (let q = 0; q < T; q++){ const v = patterns[k][i][q]; if (!v) continue; x.globalAlpha = 0.45 + 0.55*stVel(v); x.fillRect((q + patterns[k][2*N + i][q])/T*w + 0.5, r*rh + 1, Math.max(2, (patterns[k][N + i][q] || 0.7)/T*w - 1), rh - 1); } x.globalAlpha = 1; });
+    const tr = el.querySelector('.thumbs'); tr.textContent = '';
+    used.slice(0, 8).forEach(i => {
+      const s = st(i), d = document.createElement('div'), c = document.createElement('canvas'), n = document.createElement('span'); c.width = 112; c.height = 64; n.textContent = s.kind ? s.name : 'vacío';
+      d.style.setProperty('--c', 'hsl(' + pads[i].hue + ' 80% 62%)'); d.appendChild(c); d.appendChild(n); tr.appendChild(d);
+      if (s.kind) thumbOf({file:s.file, buffer:s.buffer, kind:s.kind, dur:s.dur}).then(t => { if (t) c.getContext('2d').drawImage(t, 0, 0, 112, 64); });
+    });
+    el.hidden = false;
+    const r = anchor.getBoundingClientRect(), b = el.getBoundingClientRect();
+    el.style.left = Math.max(6, Math.min(r.left + r.width/2 - b.width/2, innerWidth - b.width - 6)) + 'px';
+    el.style.top = (r.bottom + 8 + b.height < innerHeight ? r.bottom + 8 : Math.max(6, r.top - b.height - 8)) + 'px';
+  }, 280);
+}
+window.addEventListener('scroll', ppeekHide, true);
 let padClip = null;
 /* menú del pad: clic derecho sobre cualquier pad o canal de batería */
 function closePadMenu(){ $('#padMenu').hidden = true; }
