@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" width="180" alt="MonkeyMilk"></p>
+
 # MonkeyMilk
 
 Sampler de audio y video con 16 pads, secuenciador de barras y efectos en tiempo real. Uso personal.
