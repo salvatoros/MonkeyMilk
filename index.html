@@ -554,6 +554,7 @@ body.djon{padding-bottom:196px}
         <button class="btn" id="loop">Loop</button>
         <button class="btn" id="hold">Mantener</button>
         <button class="btn" id="drive">Afecta al video</button>
+        <button class="btn" id="silent" title="El video se ve pero no suena">Sin sonido</button>
         <button class="btn" id="own">Solo en patrón A</button>
         <button class="btn" id="mute">Mute</button>
         <button class="btn" id="solo">Solo</button>
@@ -883,7 +884,7 @@ function startVideo(p, vel, a, b, rate, mute){
   if (p.rsrc){ try { p.rsrc.stop(); } catch (e) {} p.rsrc = null; }
   if (p.rev){
     ensureAbuf(p); v.pause(); p.vgain.gain.value = 0;
-    if (v._abuf && !mute){ const q = Object.create(p); q.buffer = v._abuf; q.start = p.ra; q.end = p.rb; p.rsrc = playBuf(q, ctx.currentTime, vel, 0, 0); }
+    if (v._abuf && !mute && !p.silent){ const q = Object.create(p); q.buffer = v._abuf; q.start = p.ra; q.end = p.rb; p.rsrc = playBuf(q, ctx.currentTime, vel, 0, 0); }
     p.revRate = clamp(rate || (p.sync && p.cbpm ? tempoRate(p) : Math.pow(2, (p.pitch || 0)/12)), 0.07, 15); p.revT = performance.now();
     try { v.currentTime = Math.max(0, p.rb*d - 0.03); } catch (e) {}
     p.playing = true; return;
@@ -1040,8 +1041,9 @@ function applyVideoAfx(p, hit){
   const x = p.video && p.video._fx, af = p.afx || {}; if (!x) return;
   x.bf.frequency.value = af.filter > 0 ? 18000*Math.pow(0.01, af.filter) : 20000;
   x.ws.curve = af.crush > 0 ? distCurve(af.crush) : null;
-  x.sd.gain.value = af.delay || 0; x.sr.gain.value = (af.reverb || 0)*1.4;
-  if (x.vdry){ const dk = p.i === extra.sc ? 0 : (af.duck || 0); x.vdry.gain.value = 1 - dk; x.vduck.gain.value = dk; }
+  const snd = p.silent ? 0 : 1;
+  x.sd.gain.value = (af.delay || 0)*snd; x.sr.gain.value = (af.reverb || 0)*1.4*snd;
+  if (x.vdry){ const dk = p.i === extra.sc ? 0 : (af.duck || 0); x.vdry.gain.value = (1 - dk)*snd; x.vduck.gain.value = dk*snd; }
   if (x.cg){
     const fl = af.flanger || 0, ch = af.chop || 0;
     x.fwet.gain.value = fl*0.8; x.ffb.gain.value = fl > 0 ? 0.3 + 0.5*fl : 0;
@@ -1305,7 +1307,7 @@ async function loadFile(i, file, knownDur){
 /* en los patrones B a H lo que se carga queda solo en ese patrón; el A es la base que comparten todos */
 function ownHere(i){ if (pat > 0 && !over[pat][i]){ base[i] = padState(pads[i]); over[pat][i] = padState(pads[i]); } }
 /* en los patrones B a H, cualquier ajuste hecho a mano en un pad (tono, arpegio, efectos, recorte) queda solo en ese patrón */
-const OWN_CMP = ['name','vol','loop','start','end','pitch','arp','arpMode','arpDir','gate','hold','subs','drive','fxHit','look','pan','rev','root','vx','vy','vz','crop','cbpm','sync','syn','vfx','afx'];
+const OWN_CMP = ['name','silent','vol','loop','start','end','pitch','arp','arpMode','arpDir','gate','hold','subs','drive','fxHit','look','pan','rev','root','vx','vy','vz','crop','cbpm','sync','syn','vfx','afx'];
 const ownSig = p => JSON.stringify(OWN_CMP.map(k => p[k] === undefined ? null : p[k]));
 let ownPend = null, ownDown = false;
 function ownArm(e){
@@ -1328,7 +1330,7 @@ window.addEventListener('pointerdown', e => { ownDown = true; ownArm(e); }, true
 ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { ownDown = false; ownFire(); }, true));
 ['input', 'change', 'click'].forEach(t => window.addEventListener(t, e => { ownArm(e); ownFire(); }, true));
 /* logo en la pantalla mientras está en pausa: tenue, y más tenue si hay un video a la vista */
-setInterval(() => { const e = $('#idleLogo'); if (!e) return; e.classList.toggle('off', !!playing); e.classList.toggle('dim', !playing && layers.length > 0); }, 200);
+setInterval(() => { const e = $('#idleLogo'); if (!e) return; e.classList.toggle('off', !!playing || layers.length > 0); }, 200);
 function loadFiles(i, files){
   Array.from(files).slice(0, (i < NPAD ? NPAD : N) - i).forEach((f, k) => { ownHere(i + k); loadFile(i + k, f); });
 }
@@ -1569,6 +1571,34 @@ const LOOKS = [
     'float dots=step(0.80-0.45*amt,hash(floor(v*res/2.0)+floor(t*30.0)));',
     'vec3 inj=s*mix(1.0,dots,m);',
     'gl_FragColor=vec4(max(inj,tr),1.0);}'].join('\n')},
+  /* infinito: dentro de la imagen aparece la imagen anterior más pequeña, y dentro de esa otra, como dos espejos enfrentados */
+  {id:'tunnel', name:'Infinito', fs:[
+    'void main(){float asp=res.x/res.y;float s=mix(0.93,0.70,amt)-lvl*0.05;float an=sin(t*0.35)*(0.015+0.10*amt);',
+    'vec2 c=(v-0.5)*vec2(asp,1.0);float ca=cos(an);float sa=sin(an);c=vec2(c.x*ca-c.y*sa,c.x*sa+c.y*ca)/s;vec2 q=c/vec2(asp,1.0)+0.5;',
+    'vec3 col=texture2D(src,v).rgb;float fr=min(min(q.x,1.0-q.x),min(q.y,1.0-q.y));',
+    'if(fr>0.0){vec3 p=texture2D(prev,q).rgb;float ln=smoothstep(0.0,0.008,fr);col=mix(col*0.55,mix(col,p,0.62+0.2*lvl),ln);}',
+    'gl_FragColor=vec4(col,1.0);}'].join('\n')},
+  /* aura: de los contornos sale un halo que se expande y cambia de color; el halo se guarda en el canal alfa */
+  {id:'aura', name:'Aura de colores', fs:[
+    'float lm(vec2 o){return lum(texture2D(src,v+o).rgb);}',
+    'void main(){vec2 px=1.5/res;float tl=lm(vec2(-px.x,px.y));float tc=lm(vec2(0.0,px.y));float tr=lm(px);float ml=lm(vec2(-px.x,0.0));float mr=lm(vec2(px.x,0.0));float bl=lm(-px);float bc=lm(vec2(0.0,-px.y));float br=lm(vec2(px.x,-px.y));',
+    'float gx=tr+2.0*mr+br-tl-2.0*ml-bl;float gy=tl+2.0*tc+tr-bl-2.0*bc-br;float e=length(vec2(gx,gy));float th=mix(0.55,0.16,amt);float k=smoothstep(th,th*2.2,e);',
+    'float mx=0.0;float av=0.0;for(int i=0;i<8;i++){float an=float(i)*0.7854;vec2 d=vec2(cos(an),sin(an))*(2.2+2.6*amt)/res;float a0=texture2D(prev,v+d).a;mx=max(mx,a0);av+=a0;}av/=8.0;',
+    'float a=clamp(max(k,mix(av,mx,0.5)*(0.925+0.045*amt)-0.006),0.0,1.0);',
+    'vec3 c=texture2D(src,v).rgb;vec3 pal=0.5+0.5*cos(6.2832*(a*1.5-t*0.22+vec3(0.0,0.33,0.67)));',
+    'c+=pal*a*(1.0-0.35*k)*(0.6+0.7*lvl)*(1.0-0.6*lum(c));',
+    'gl_FragColor=vec4(clamp(c,0.0,1.0),a);}'].join('\n')},
+  /* periódico: tinta negra en puntos sobre papel, como una foto de prensa */
+  {id:'news', name:'Periódico', fs:[
+    'void main(){float asp=res.x/res.y;float n=mix(150.0,56.0,amt);vec2 q=(v-0.5)*vec2(asp,1.0)*n;',
+    'vec2 p=vec2(0.7071*(q.x-q.y),0.7071*(q.x+q.y));vec2 c=floor(p)+0.5;',
+    'vec2 b=vec2(0.7071*(c.x+c.y),0.7071*(c.y-c.x))/n;vec2 uv=clamp(b/vec2(asp,1.0)+0.5,0.0,1.0);',
+    'float l=lum(texture2D(src,uv).rgb);l=clamp((l-0.5)*1.3+0.52+lvl*0.08,0.0,1.0);',
+    'float d=length(p-c);float r=sqrt(1.0-l)*0.74;float m=1.0-smoothstep(r-0.09,r+0.09,d);',
+    'vec2 g=v*res;float grain=noise(g*0.9)*0.05+fbm(v*vec2(asp,1.0)*3.0)*0.08;',
+    'vec3 paper=vec3(0.90,0.87,0.78)-grain;vec3 ink=vec3(0.10,0.095,0.11)+noise(g*0.5)*0.05;',
+    'float vig=smoothstep(1.25,0.35,length((v-0.5)*vec2(asp,1.0)));',
+    'gl_FragColor=vec4(mix(paper,ink,m*0.94)*(0.86+0.14*vig),1.0);}'].join('\n')},
   /* patrón tipo reacción-difusión que crece siguiendo las luces de la imagen */
   {id:'react', name:'Reacción', fs:[
     'void main(){vec2 px=1.0/res;float sc=mix(1.0,2.4,amt);float a=0.0;float b=0.0;',
@@ -1603,10 +1633,12 @@ const FS_POST = PREC + [
 /* capa de video: cada clip pasa por los efectos de su pad antes de mezclarse */
 const FS_COPY = PREC + 'varying vec2 v;uniform sampler2D src;void main(){gl_FragColor=vec4(texture2D(src,v).rgb,1.0);}';
 const FS_LAYER = PREC + [
-'varying vec2 v;uniform sampler2D src;uniform vec2 sc;uniform vec2 off;uniform float al;uniform float t;uniform float glitch;uniform float rgb;uniform float mirror;uniform float pixel;uniform float hue;uniform float key;uniform vec2 res;',
+'varying vec2 v;uniform sampler2D src;uniform vec2 sc;uniform vec2 off;uniform float al;uniform float t;uniform float glitch;uniform float rgb;uniform float mirror;uniform float pixel;uniform float hue;uniform float key;uniform float bg;uniform vec2 res;',
 'float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
 'vec3 hueRot(vec3 c,float a){vec3 k=vec3(0.57735);float ca=cos(a);float sa=sin(a);return c*ca+cross(k,c)*sa+k*dot(k,c)*(1.0-ca);}',
 'vec3 pick(vec2 uv){return texture2D(src,(uv-0.5)*sc+0.5+off).rgb;}',
+/* sin fondo: toma el color de los bordes del cuadro como fondo y quita lo que se le parezca */
+'float bd(vec3 c,vec2 q){vec3 d=c-pick(q);float l=dot(d,vec3(0.299,0.587,0.114));return length(d-vec3(l)*0.55);}',
 'void main(){vec2 uv=v;float asp=res.x/res.y;',
 'if(mirror>0.0){vec2 c=uv-0.5;c.x*=asp;float segs=floor(1.0+mirror*7.0)*2.0;float a=atan(c.y,c.x);float r=length(c);float seg=6.28318/segs;a=mod(a,seg);a=abs(a-seg*0.5);c=r*vec2(cos(a),sin(a));c.x/=asp;uv=c+0.5;}',
 'if(pixel>0.0){float n=mix(160.0,12.0,pixel);vec2 gr=vec2(n*asp,n);uv=(floor(uv*gr)+0.5)/gr;}',
@@ -1615,8 +1647,9 @@ const FS_LAYER = PREC + [
 'float o=rgb*0.03;vec3 col=vec3(pick(uv+vec2(o,0.0)).r,pick(uv).g,pick(uv-vec2(o,0.0)).b);',
 'if(hue>0.0){col=clamp(hueRot(col,hue*6.28318),0.0,1.0);}',
 'float a=al;if(key>0.0){a*=smoothstep(key*0.6,key*0.6+0.12,dot(col,vec3(0.299,0.587,0.114)));}',
+'if(bg>0.0){float dm=min(min(min(bd(col,vec2(0.03,0.97)),bd(col,vec2(0.97,0.97))),min(bd(col,vec2(0.03,0.03)),bd(col,vec2(0.97,0.03)))),min(min(bd(col,vec2(0.5,0.97)),bd(col,vec2(0.25,0.97))),min(min(bd(col,vec2(0.75,0.97)),bd(col,vec2(0.03,0.5))),bd(col,vec2(0.97,0.5)))));float th=mix(0.03,0.40,bg);a*=smoothstep(th,th+0.09,dm);}',
 'gl_FragColor=vec4(col*a,a);}'].join('\n');
-const LAYER_FX = ['glitch','rgb','mirror','pixel','hue','key'];
+const LAYER_FX = ['glitch','rgb','mirror','pixel','hue','key','bg'];
 let progCopy = null, progLayer = null, layTex, mixTex, mixFbo, UC = {}, UL = {};
 const layers = [];
 const POST_FX = ['glitch','rgb','mirror','pixel','hue','glow'];
@@ -1987,7 +2020,7 @@ function onCC(cc, val){
 let framing = false, frameDrag = null;
 $('#frameBtn').addEventListener('click', () => {
   framing = !framing; $('#frameBtn').classList.toggle('on', framing); $('#stage').classList.toggle('framing', framing);
-  if (framing) toast(pads[sel].kind === 'video' ? 'Arrastra el video para moverlo, rueda para acercar, doble clic para centrar.' : 'Elige primero un pad con video.');
+  if (framing) toast(pads[sel].kind === 'video' ? 'El video queda a la vista sin tocar el pad. Arrástralo para moverlo, rueda para acercar, doble clic para centrar.' : 'Elige primero un pad con video.');
 });
 /* qué trozo del video se ve: su recorte (si se grabó con Recortar), el acercamiento y el desplazamiento del encuadre */
 function frameGeo(p){
@@ -2073,6 +2106,16 @@ function frame(now){
     } else if (p.kind){
       const age = (now - p.visT)/1000;
       if (p.drive !== false && age >= 0 && age < 0.7) drawShape(p, age);
+    }
+  }
+  /* encuadrar: el video del pad elegido se ve aunque no esté sonando, detenido en su fotograma, para poder moverlo con calma */
+  if (framing && gl){
+    const p = pads[sel], v = p && p.kind === 'video' ? p.video : null;
+    if (v && !p.playing && v.readyState >= 1 && v.videoWidth && !layers.includes(p)){
+      const d = p.dur || 0, t0 = p.start*d, t1 = p.end*d;
+      if (d && !v.seeking && (v.currentTime < t0 - 0.05 || v.currentTime > t1 + 0.05)){ try { v.currentTime = t0; } catch (e) {} }
+      if (!(p.visVel > 0)) p.visVel = 1;
+      layers.push(p);
     }
   }
   g.globalAlpha = 1;
@@ -2247,7 +2290,7 @@ function paintPanel(){
   $('#loop').classList.toggle('on', p.loop);
   $('#mute').classList.toggle('on', p.mute); $('#solo').classList.toggle('on', p.solo);
   $('#hold').classList.toggle('on', !!p.hold); $('#hold').disabled = !p.kind;
-  $('#drive').classList.toggle('on', p.drive !== false); $('#drive').disabled = !p.kind; $('#padFx').value = p.fxHit || ''; $('#padLook').value = p.look || ''; $('#padLook').disabled = p.kind !== 'video'; paintPfx();
+  $('#drive').classList.toggle('on', p.drive !== false); $('#drive').disabled = !p.kind; $('#silent').classList.toggle('on', !!p.silent); $('#silent').disabled = p.kind !== 'video'; $('#padFx').value = p.fxHit || ''; $('#padLook').value = p.look || ''; $('#padLook').disabled = p.kind !== 'video'; paintPfx();
   $('#own').classList.toggle('on', !!over[pat][sel]); $('#own').textContent = 'Solo en patrón ' + LET[pat]; $('#subsOff').hidden = !(p.subs && p.subs.length);
   $('#padPitch').value = p.pitch || 0; $('#pitchL').textContent = 'Tono ' + ((p.pitch || 0) > 0 ? '+' : '') + (p.pitch || 0);
   $('#padPitch').disabled = !p.kind; $('#padPan').value = p.pan || 0; $('#padPan').disabled = !p.kind; $('#panL').textContent = panText(p.pan || 0);
@@ -2741,7 +2784,7 @@ $('#own').addEventListener('click', () => {
 });
 
 /* deshacer y rehacer: guarda patrones, canción, compás y el contenido de los pads antes de cada cambio */
-const PAD_KEYS = ['name','kind','demo','buffer','video','vnode','vgain','url','file','dur','vol','loop','start','end','pitch','arp','arpMode','arpDir','gate','mute','solo','hold','subs','drive','fxHit','look','pan','rev','root','vx','vy','vz','crop','live','cbpm','sync','syn','vfx','afx'];
+const PAD_KEYS = ['name','kind','demo','buffer','video','vnode','vgain','url','file','dur','vol','loop','start','end','pitch','arp','arpMode','arpDir','gate','mute','solo','silent','hold','subs','drive','fxHit','look','pan','rev','root','vx','vy','vz','crop','live','cbpm','sync','syn','vfx','afx'];
 let undoStack = [], redoStack = [], undoHold = 0;
 function grab(){
   syncOut();
@@ -3127,7 +3170,7 @@ $('#rev').addEventListener('click', () => { const p = pads[sel]; pushUndo(); p.r
 ['#padPitch', '#padPan', '#padGate'].forEach(q => knobify($(q)));
 $('#padPitch').dataset.auto = 'pitch'; $('#padPan').dataset.auto = 'pan';
 $('#padGateRate').addEventListener('change', e => { const p = pads[sel]; p.afx = p.afx || {}; p.afx.chopR = +e.target.value; applyVideoAfx(p); });
-const PFX = [['v','glitch','Glitch'],['v','rgb','RGB'],['v','mirror','Espejo'],['v','pixel','Pixel'],['v','hue','Color'],['v','key','Quitar negro'],['a','filter','Filtro'],['a','delay','Delay'],['a','reverb','Reverb'],['a','crush','Distorsión'],['a','flanger','Flanger'],['a','chop','Gater'],['a','chopW','Ancho gater',0.5],['a','duck','Sidechain']];
+const PFX = [['v','glitch','Glitch'],['v','rgb','RGB'],['v','mirror','Espejo'],['v','pixel','Pixel'],['v','hue','Color'],['v','key','Quitar negro'],['v','bg','Sin fondo'],['a','filter','Filtro'],['a','delay','Delay'],['a','reverb','Reverb'],['a','crush','Distorsión'],['a','flanger','Flanger'],['a','chop','Gater'],['a','chopW','Ancho gater',0.5],['a','duck','Sidechain']];
 PFX.forEach(x => {
   const lab = document.createElement('label'); lab.className = 'kf';
   const sp = document.createElement('span'); sp.textContent = x[2];
@@ -3149,6 +3192,7 @@ function paintPfx(){
 
 /* por pad: si su sonido mueve los efectos reactivos, y si al golpearlo dispara un efecto de video */
 $('#drive').addEventListener('click', () => { const p = pads[sel]; p.drive = p.drive === false; paintPanel(); });
+$('#silent').addEventListener('click', () => { pushUndo(); const p = pads[sel]; p.silent = !p.silent; applyVideoAfx(p); if (p.silent && p.rsrc){ try { p.rsrc.stop(); } catch (e) {} p.rsrc = null; } paintPanel(); paintPad(sel); save(); toast(pname(sel) + (p.silent ? ': se ve pero no suena.' : ': vuelve a sonar.')); });
 FX.filter(f => f.v).forEach(f => { const o = document.createElement('option'); o.value = f.id; o.textContent = 'Al golpear: ' + f.name; $('#padFx').appendChild(o); });
 $('#padFx').addEventListener('change', e => { pads[sel].fxHit = e.target.value; paintPad(sel); });
 LOOKS.forEach(L => { if (L.id === 'normal') return; const o = document.createElement('option'); o.value = L.id; o.textContent = 'Estilo: ' + L.name; $('#padLook').appendChild(o); });
@@ -3377,7 +3421,7 @@ const waveEnd = () => { const d = slDrag; slDrag = null; if (d && d.kind === 'ma
 $('#wave').addEventListener('pointerup', waveEnd); $('#wave').addEventListener('pointercancel', waveEnd);
 
 /* proyectos: se guardan con sus clips en este navegador, o como archivo .golpe */
-function serPad(p){ return {name:p.name, kind:p.kind, demo:p.demo, vol:p.vol, pitch:p.pitch || 0, arp:p.arp || 0, arpMode:p.arpMode, arpDir:p.arpDir, gate:p.gate || 0, hold:!!p.hold, subs:p.subs || null, drive:p.drive !== false, fxHit:p.fxHit || '', look:p.look || '', pan:p.pan || 0, rev:!!p.rev, root:p.root || 0, vx:p.vx || 0, vy:p.vy || 0, vz:p.vz || 1, crop:p.crop || null, cbpm:p.cbpm || 0, sync:!!p.sync, syn:p.syn || '', vfx:p.vfx || {}, afx:p.afx || {}, loop:p.loop, mute:p.mute, solo:p.solo, start:p.start, end:p.end, dur:p.dur || 0, file:p.demo ? null : (p.file || null)}; }
+function serPad(p){ return {name:p.name, kind:p.kind, demo:p.demo, vol:p.vol, pitch:p.pitch || 0, arp:p.arp || 0, arpMode:p.arpMode, arpDir:p.arpDir, gate:p.gate || 0, hold:!!p.hold, subs:p.subs || null, drive:p.drive !== false, fxHit:p.fxHit || '', look:p.look || '', pan:p.pan || 0, rev:!!p.rev, root:p.root || 0, vx:p.vx || 0, vy:p.vy || 0, vz:p.vz || 1, crop:p.crop || null, cbpm:p.cbpm || 0, sync:!!p.sync, syn:p.syn || '', vfx:p.vfx || {}, afx:p.afx || {}, loop:p.loop, mute:p.mute, solo:p.solo, silent:!!p.silent, start:p.start, end:p.end, dur:p.dur || 0, file:p.demo ? null : (p.file || null)}; }
 function snapshot(){
   syncOut();
   const ov = [];
@@ -3404,7 +3448,7 @@ async function loadPad(i, s, seen){
   else if (s.file){ await loadFile(i, s.file, s.dur); seen.set(s.file, padState(p)); }
   else if (s.syn && SYN[s.syn]){ try { const buf = await makeSynth(s.syn); Object.assign(p, {kind:'audio', buffer:buf, name:s.name || SYN[s.syn][0], syn:s.syn}); } catch (e) {} }
   if (p.kind){
-    p.mute = !!s.mute; p.solo = !!s.solo; p.pitch = +s.pitch || 0;
+    p.mute = !!s.mute; p.solo = !!s.solo; p.silent = !!s.silent; p.pitch = +s.pitch || 0;
     p.arp = +s.arp || 0; p.arpMode = ARP[s.arpMode] ? s.arpMode : 'may'; p.arpDir = s.arpDir || 'up'; p.gate = +s.gate || 0;
     p.hold = !!s.hold; p.subs = Array.isArray(s.subs) && s.subs.length ? s.subs : null;
     p.vol = typeof s.vol === 'number' ? s.vol : 0.9; p.loop = !!s.loop;
@@ -4091,7 +4135,7 @@ function fkey(f){ if (!f) return ''; if (!fkeys.has(f)) fkeys.set(f, 'f' + Date.
 function stateSig(){
   return JSON.stringify([extra, projName, bpm, swing, sig, patterns, song, fx, look, plen,
     over.map((o, k) => Object.keys(o).map(i => { const q = k === pat ? pads[i] : o[i]; return [i, q.name, q.kind, q.vol, q.pitch, q.start, q.end, q.subs, q.vfx, q.afx, fkey(q.file)]; })),
-    pads.map(p => [p.name, p.kind, p.demo, p.vol, p.pitch, p.arp, p.arpMode, p.arpDir, p.gate, p.loop, p.mute, p.solo, p.start, p.end, p.hold, p.subs, p.drive, p.fxHit, p.look, p.pan, p.rev, p.root, p.vx, p.vy, p.vz, p.crop, p.cbpm, p.sync, p.syn, p.vfx, p.afx, fkey(p.file)]), ratio, autos]);
+    pads.map(p => [p.name, p.kind, p.demo, p.vol, p.pitch, p.arp, p.arpMode, p.arpDir, p.gate, p.loop, p.mute, p.solo, p.silent, p.start, p.end, p.hold, p.subs, p.drive, p.fxHit, p.look, p.pan, p.rev, p.root, p.vx, p.vy, p.vz, p.crop, p.cbpm, p.sync, p.syn, p.vfx, p.afx, fkey(p.file)]), ratio, autos]);
 }
 async function autosave(){
   if (booting || autoBusy || undoHold) return;
