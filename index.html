@@ -1292,7 +1292,7 @@ async function loadFile(i, file, knownDur){
       const dur = isFinite(v.duration) ? v.duration : (knownDur || 0);
       const ch = videoChain(v), node = ch.node, g = ch.g;
       disposeMedia(p);
-      Object.assign(p, {kind:'video', video:v, vnode:node, vgain:g, url, name, dur, file, demo:false, pitch:0, subs:null, start:0, end:1, crop:null, vx:0, vy:0, vz:1, live:false, cbpm:guessBpm(dur), sync:false});
+      Object.assign(p, {kind:'video', video:v, vnode:node, vgain:g, url, name, dur, file, demo:false, pitch:0, subs:null, start:0, end:1, crop:fileCrop.get(file) || null, vx:0, vy:0, vz:1, live:false, cbpm:guessBpm(dur), sync:false});
     } else {
       const buf = await ctx.decodeAudioData(await file.arrayBuffer());
       disposeMedia(p);
@@ -1352,6 +1352,9 @@ function clipList(){
 }
 /* miniatura de un clip: un cuadro del video, o la onda si es audio; se calcula una vez por archivo */
 const thumbs = new WeakMap();
+/* el recorte pertenece al clip: se recuerda por archivo para que lo conserve al reusarlo en otro pad y en las miniaturas */
+const fileCrop = new WeakMap();
+function keepCrop(file, cr){ if (!file) return; if (cr) fileCrop.set(file, {x:cr.x, y:cr.y, w:cr.w, h:cr.h}); else fileCrop.delete(file); thumbs.delete(file); }
 function thumbOf(c){
   const tk = c.file || c.buffer; if (!tk) return Promise.resolve(null);
   if (thumbs.has(tk)) return thumbs.get(tk);
@@ -1364,8 +1367,9 @@ function thumbOf(c){
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
       v.addEventListener('loadeddata', () => { try { v.currentTime = Math.min(0.6, (isFinite(v.duration) ? v.duration : c.dur || 1)/3); } catch (e) { end(); } });
       v.addEventListener('seeked', () => {
-        const a = v.videoWidth/v.videoHeight || 16/9, w = a > TW/TH ? TH*a : TW, h = a > TW/TH ? TH : TW/a;
-        try { x.drawImage(v, (TW - w)/2, (TH - h)/2, w, h); } catch (e) {}
+        const cr = fileCrop.get(c.file) || {x:0, y:0, w:1, h:1}, sw = cr.w*v.videoWidth, sh = cr.h*v.videoHeight;
+        const a = sw/sh || 16/9, w = a > TW/TH ? TH*a : TW, h = a > TW/TH ? TH : TW/a;
+        try { x.drawImage(v, cr.x*v.videoWidth, cr.y*v.videoHeight, sw, sh, (TW - w)/2, (TH - h)/2, w, h); } catch (e) {}
         end();
       });
       v.addEventListener('error', end); setTimeout(end, 4000);
@@ -3474,6 +3478,7 @@ async function applyProject(d){
     loadState(e.i, base[e.i]); base[e.i] = null;
   }
   for (let i = 0; i < N; i++) if (over[0][i]){ base[i] = padState(pads[i]); loadState(i, over[0][i]); }
+  { const all = allStates().filter(q => q && q.kind === 'video' && q.file); all.forEach(q => { if (q.crop && !fileCrop.has(q.file)) keepCrop(q.file, q.crop); }); all.forEach(q => { if (!q.crop && fileCrop.has(q.file)) q.crop = Object.assign({}, fileCrop.get(q.file)); }); for (let i = 0; i < N; i++) paintPad(i); }
   plen = goodLen(d.plen);
   patterns.splice(0, NP, ...(validPatterns(d.patterns) || emptyPatterns()));
   song = Array.isArray(d.song) ? d.song.filter(k => k >= 0 && k < NP) : []; songSel = -1; songOn = false;
@@ -3673,7 +3678,7 @@ function holdStart(i, force){
     if (dur < 0.15 || !chunks.length){ toast('Muy corto. Graba al menos un instante.'); return; }
     Promise.resolve(loadFile(i, new File([new Blob(chunks, {type:'video/webm'})], 'Sample ' + (i + 1) + '.webm', {type:'video/webm'}), dur)).then(() => {
       const p = pads[i]; if (p.kind !== 'video') return;
-      p.crop = cr;
+      p.crop = cr; keepCrop(p.file, cr); paintPad(i);
       if (!p.video.videoWidth) toast('Esta grabación salió sin imagen, solo con sonido. Revisa que elegiste la pestaña del video y vuelve a grabar.');
     });
   };
@@ -4118,9 +4123,9 @@ $('#verBtn').addEventListener('click', () => { const l = $('#verList'); l.hidden
 window.golpeDebug = () => ({level, layers: layers.length, look: activeLook().id, vt: pads.filter(p => p.video).map(p => +p.video.currentTime.toFixed(2))});
 window.golpeDebug.step = () => step; window.golpeDebug.row = i => patterns[pat][i]; window.golpeDebug.len = i => patterns[pat][N + i]; window.golpeDebug.semi = i => patterns[pat][3*N + i]; window.golpeDebug.subs = i => (pads[i].subs || []).map(c => c.start.toFixed(2) + '-' + c.end.toFixed(2)).join(' ');
 window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[pat][k].filter(v => v != null).length).join(' '); window.golpeDebug.frame = i => [pads[i].vx, pads[i].vy, pads[i].vz].map(v => +(+v || 0).toFixed(2)).join(' ');
-window.golpeDebug.crop = (i, c) => { pads[i].crop = c; };
+window.golpeDebug.crop = (i, c) => { pads[i].crop = c; keepCrop(pads[i].file, c); paintPad(i); };
 window.golpeDebug.extra = () => JSON.stringify(extra); window.golpeDebug.peak = () => mPeak; window.golpeDebug.duck = () => duckBus ? duckBus.gain.value : -1;
-window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
+window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, crop:p.crop || null, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
 window.golpeDebug.owns = () => over.map(o => Object.keys(o).join(',')).join('|'); window.golpeDebug.pst = i => JSON.stringify({pitch:pads[i].pitch, arp:pads[i].arp, pan:pads[i].pan, afx:pads[i].afx});
 window.golpeDebug.lane = (i, k) => { const a = autos[pat][i + ':' + k]; return a ? a.slice(0, 16).map(v => v == null ? '·' : v).join(' ') : '(vacía)'; };
 window.golpeDebug.hidFake = () => { hidLast = ''; hidDev = {opened:true, sendReport:(id, b) => { window.__hid = [id, Array.from(b)]; return Promise.resolve(); }, close:() => Promise.resolve()}; };
