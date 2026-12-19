@@ -696,7 +696,7 @@ const KEYS = ['z','x','c','v','a','s','d','f','q','w','e','r','1','2','3','4'];
 const DEMO = ['Bombo','Caja','Hat','Hat abierto','Palma','Tom','Bajo','Acorde'];
 const FX = [
   {id:'glitch',name:'Glitch',v:1},{id:'rgb',name:'RGB',v:1},{id:'mirror',name:'Espejo',v:1},
-  {id:'pixel',name:'Pixel',v:1},{id:'fb',name:'Feedback',v:1},{id:'hue',name:'Color',v:1},{id:'glow',name:'Glow',v:1},
+  {id:'pixel',name:'Pixel',v:1},{id:'fb',name:'Feedback',v:1},{id:'hue',name:'Color',v:1},{id:'glow',name:'Glow',v:1},{id:'scr',name:'Codificado',v:1},
   {id:'filter',name:'Filtro'},{id:'delay',name:'Delay'},{id:'reverb',name:'Reverb'},{id:'crush',name:'Distorsión'}
 ];
 
@@ -1620,7 +1620,7 @@ const LOOKS = [
 /* pasada final: efectos de pantalla, glow y los recuadros del rastreo */
 const FS_POST = PREC + [
 'varying vec2 v;uniform sampler2D src;uniform sampler2D hud;',
-'uniform float t;uniform float glitch;uniform float rgb;uniform float mirror;uniform float pixel;uniform float hue;uniform float glow;uniform float mode;uniform vec2 res;',
+'uniform float t;uniform float glitch;uniform float rgb;uniform float mirror;uniform float pixel;uniform float hue;uniform float glow;uniform float scr;uniform float mode;uniform vec2 res;',
 'float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
 'vec3 hueRot(vec3 c,float a){vec3 k=vec3(0.57735);float ca=cos(a);float sa=sin(a);return c*ca+cross(k,c)*sa+k*dot(k,c)*(1.0-ca);}',
 'vec3 pick(vec2 uv){vec3 c=texture2D(src,uv).rgb;if(mode>3.5){c=vec3(smoothstep(0.42,0.58,c.r));}return c;}',
@@ -1629,15 +1629,17 @@ const FS_POST = PREC + [
 'if(pixel>0.0){float n=mix(160.0,12.0,pixel);vec2 gr=vec2(n*asp,n);uv=(floor(uv*gr)+0.5)/gr;}',
 'if(glitch>0.0){float band=floor(uv.y*mix(8.0,40.0,rnd(vec2(floor(t*12.0),1.0))));float r=rnd(vec2(band,floor(t*14.0)));if(r<glitch*0.6){uv.x+=(rnd(vec2(band,floor(t*20.0)))-0.5)*glitch*0.5;}}',
 'uv=1.0-abs(mod(uv,2.0)-1.0);',
+'float sbar=0.0;float sinv=0.0;if(scr>0.0){float ln=floor(uv.y*240.0);float w=sin(uv.y*7.0+t*4.0)*0.10+sin(uv.y*31.0-t*11.0)*0.03+(rnd(vec2(ln,floor(t*30.0)))-0.5)*0.05;float tear=step(0.86,rnd(vec2(floor(uv.y*14.0),floor(t*9.0))))*0.25;float fx=fract(uv.x+scr*(w+tear+0.33)+sin(t*0.9)*0.08*scr);float fy=fract(uv.y+t*0.5*smoothstep(0.35,1.0,scr));sbar=1.0-smoothstep(0.03*scr,0.03*scr+0.012,min(fx,1.0-fx));sbar=max(sbar,(1.0-smoothstep(0.018,0.03,min(fy,1.0-fy)))*smoothstep(0.35,0.5,scr));uv=vec2(fx,fy);sinv=step(0.55,rnd(vec2(floor(t*6.0),3.0)))*smoothstep(0.2,0.45,scr);}',
 'float o=rgb*0.03;vec3 col=vec3(pick(uv+vec2(o,0.0)).r,pick(uv).g,pick(uv-vec2(o,0.0)).b);',
 'if(hue>0.0){col=clamp(hueRot(col,hue*6.28318),0.0,1.0);}',
+'if(scr>0.0){float sl=dot(col,vec3(0.299,0.587,0.114));col=mix(col,vec3(sl),scr*0.45);col=mix(col,clamp(hueRot(col,3.0*sin(v.y*5.0+t*2.0)),0.0,1.0),scr*0.6);col=mix(col,1.0-col,sinv*0.92);col+=(rnd(v*res*0.5+vec2(t*37.0,t*17.0))-0.5)*0.28*scr;col=mix(clamp(col,0.0,1.0),vec3(0.02),sbar);}',
 'if(glow>0.0){vec3 gs=vec3(0.0);for(int i=0;i<8;i++){float an=float(i)*0.7854;vec2 d=vec2(cos(an),sin(an))*vec2(1.0/asp,1.0);gs+=max(pick(uv+d*0.010)-0.45,0.0);gs+=max(pick(uv+d*0.026)-0.45,0.0);}col+=gs/16.0*glow*3.0;}',
 'vec4 h=texture2D(hud,v);col=mix(col,h.rgb,h.a);',
 'gl_FragColor=vec4(col,1.0);}'].join('\n');
 /* capa de video: cada clip pasa por los efectos de su pad antes de mezclarse */
 const FS_COPY = PREC + 'varying vec2 v;uniform sampler2D src;void main(){gl_FragColor=vec4(texture2D(src,v).rgb,1.0);}';
 const FS_LAYER = PREC + [
-'varying vec2 v;uniform sampler2D src;uniform vec2 sc;uniform vec2 off;uniform float al;uniform float t;uniform float glitch;uniform float rgb;uniform float mirror;uniform float pixel;uniform float hue;uniform float key;uniform float bg;uniform vec2 res;',
+'varying vec2 v;uniform sampler2D src;uniform vec2 sc;uniform vec2 off;uniform float al;uniform float t;uniform float glitch;uniform float rgb;uniform float mirror;uniform float pixel;uniform float hue;uniform float key;uniform float bg;uniform float scr;uniform vec2 res;',
 'float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
 'vec3 hueRot(vec3 c,float a){vec3 k=vec3(0.57735);float ca=cos(a);float sa=sin(a);return c*ca+cross(k,c)*sa+k*dot(k,c)*(1.0-ca);}',
 'vec3 pick(vec2 uv){return texture2D(src,(uv-0.5)*sc+0.5+off).rgb;}',
@@ -1648,15 +1650,17 @@ const FS_LAYER = PREC + [
 'if(pixel>0.0){float n=mix(160.0,12.0,pixel);vec2 gr=vec2(n*asp,n);uv=(floor(uv*gr)+0.5)/gr;}',
 'if(glitch>0.0){float band=floor(uv.y*mix(8.0,40.0,rnd(vec2(floor(t*12.0),1.0))));float r=rnd(vec2(band,floor(t*14.0)));if(r<glitch*0.6){uv.x+=(rnd(vec2(band,floor(t*20.0)))-0.5)*glitch*0.5;}}',
 'uv=1.0-abs(mod(uv,2.0)-1.0);',
+'float sbar=0.0;float sinv=0.0;if(scr>0.0){float ln=floor(uv.y*240.0);float w=sin(uv.y*7.0+t*4.0)*0.10+sin(uv.y*31.0-t*11.0)*0.03+(rnd(vec2(ln,floor(t*30.0)))-0.5)*0.05;float tear=step(0.86,rnd(vec2(floor(uv.y*14.0),floor(t*9.0))))*0.25;float fx=fract(uv.x+scr*(w+tear+0.33)+sin(t*0.9)*0.08*scr);float fy=fract(uv.y+t*0.5*smoothstep(0.35,1.0,scr));sbar=1.0-smoothstep(0.03*scr,0.03*scr+0.012,min(fx,1.0-fx));sbar=max(sbar,(1.0-smoothstep(0.018,0.03,min(fy,1.0-fy)))*smoothstep(0.35,0.5,scr));uv=vec2(fx,fy);sinv=step(0.55,rnd(vec2(floor(t*6.0),3.0)))*smoothstep(0.2,0.45,scr);}',
 'float o=rgb*0.03;vec3 col=vec3(pick(uv+vec2(o,0.0)).r,pick(uv).g,pick(uv-vec2(o,0.0)).b);',
 'if(hue>0.0){col=clamp(hueRot(col,hue*6.28318),0.0,1.0);}',
+'if(scr>0.0){float sl=dot(col,vec3(0.299,0.587,0.114));col=mix(col,vec3(sl),scr*0.45);col=mix(col,clamp(hueRot(col,3.0*sin(v.y*5.0+t*2.0)),0.0,1.0),scr*0.6);col=mix(col,1.0-col,sinv*0.92);col+=(rnd(v*res*0.5+vec2(t*37.0,t*17.0))-0.5)*0.28*scr;col=mix(clamp(col,0.0,1.0),vec3(0.02),sbar);}',
 'float a=al;if(key>0.0){a*=smoothstep(key*0.6,key*0.6+0.12,dot(col,vec3(0.299,0.587,0.114)));}',
 'if(bg>0.0){float dm=min(min(min(bd(col,vec2(0.03,0.97)),bd(col,vec2(0.97,0.97))),min(bd(col,vec2(0.03,0.03)),bd(col,vec2(0.97,0.03)))),min(min(bd(col,vec2(0.5,0.97)),bd(col,vec2(0.25,0.97))),min(min(bd(col,vec2(0.75,0.97)),bd(col,vec2(0.03,0.5))),bd(col,vec2(0.97,0.5)))));float th=mix(0.03,0.40,bg);a*=smoothstep(th,th+0.09,dm);}',
 'gl_FragColor=vec4(col*a,a);}'].join('\n');
-const LAYER_FX = ['glitch','rgb','mirror','pixel','hue','key','bg'];
+const LAYER_FX = ['glitch','rgb','mirror','pixel','hue','key','bg','scr'];
 let progCopy = null, progLayer = null, layTex, mixTex, mixFbo, UC = {}, UL = {};
 const layers = [];
-const POST_FX = ['glitch','rgb','mirror','pixel','hue','glow'];
+const POST_FX = ['glitch','rgb','mirror','pixel','hue','glow','scr'];
 let gl = null, progPost = null, srcTex, hudTex, fbTex = [], fbo = [], cur = 0, UP = {}, hudBlank = false;
 const look = {id:'normal', amt:0.6, react:false};
 function initGL(){
@@ -3174,7 +3178,7 @@ $('#rev').addEventListener('click', () => { const p = pads[sel]; pushUndo(); p.r
 ['#padPitch', '#padPan', '#padGate'].forEach(q => knobify($(q)));
 $('#padPitch').dataset.auto = 'pitch'; $('#padPan').dataset.auto = 'pan';
 $('#padGateRate').addEventListener('change', e => { const p = pads[sel]; p.afx = p.afx || {}; p.afx.chopR = +e.target.value; applyVideoAfx(p); });
-const PFX = [['v','glitch','Glitch'],['v','rgb','RGB'],['v','mirror','Espejo'],['v','pixel','Pixel'],['v','hue','Color'],['v','key','Quitar negro'],['v','bg','Sin fondo'],['a','filter','Filtro'],['a','delay','Delay'],['a','reverb','Reverb'],['a','crush','Distorsión'],['a','flanger','Flanger'],['a','chop','Gater'],['a','chopW','Ancho gater',0.5],['a','duck','Sidechain']];
+const PFX = [['v','glitch','Glitch'],['v','rgb','RGB'],['v','mirror','Espejo'],['v','pixel','Pixel'],['v','hue','Color'],['v','key','Quitar negro'],['v','bg','Sin fondo'],['v','scr','Codificado'],['a','filter','Filtro'],['a','delay','Delay'],['a','reverb','Reverb'],['a','crush','Distorsión'],['a','flanger','Flanger'],['a','chop','Gater'],['a','chopW','Ancho gater',0.5],['a','duck','Sidechain']];
 PFX.forEach(x => {
   const lab = document.createElement('label'); lab.className = 'kf';
   const sp = document.createElement('span'); sp.textContent = x[2];
