@@ -2331,15 +2331,18 @@ $('#stop').addEventListener('click', () => { if (playing) togglePlay(); else { i
 $('#rec').addEventListener('click', e => { rec = !rec; e.currentTarget.classList.toggle('on', rec); if (rec && !playing) togglePlay(); });
 /* ritmos listos: cada uno dice qué pasos toca cada instrumento de percusión (x fuerte, o suave).
    Se aplican a los pads que tengan ese instrumento, sea cual sea el set cargado, y no tocan los demás pads. */
-const ROLES = {D:/tumba/i, Q:/quinto/i, A:/agog/i, X:/cabasa/i, Y:/tri[aá]ngulo/i, W:/caja china/i, K:/bombo/i, S:/^caja$/i, H:/^(hat|hi-hat cerrado)$/i, O:/abierto/i, P:/palma/i, C:/cencerro/i, M:/shaker/i, V:/claves/i, G:/conga/i, B:/bong/i, U:/g[uü]iro/i, T:/pandereta/i, R:/^tom/i, J:/caj[oó]n/i};
+const ROLES = {D:/tumba/i, Q:/quinto/i, A:/agog.*agud/i, Z:/agog.*grave/i, X:/cabasa/i, Y:/tri[aá]ngulo/i, W:/caja china/i, K:/bombo/i, S:/^caja$/i, H:/^(hat|hi-hat cerrado)$/i, O:/abierto/i, P:/palma/i, C:/cencerro/i, M:/shaker/i, V:/claves/i, G:/conga/i, B:/bong/i, U:/g[uü]iro/i, T:/pandereta/i, R:/^tom/i, J:/caj[oó]n/i};
+/* si el set cargado no tiene el instrumento de un papel, se usa el más parecido que sí esté, para que ningún ritmo quede a medias */
+const ROLE_SUB = {K:'JRD', S:'PWJT', H:'MXTUY', O:'TYHM', P:'SWT', M:'XHTU', X:'MHT', T:'MHX', U:'MXHT', C:'VWAHY', V:'WCPS', W:'VCS', G:'BQDRJS', D:'GRJK', Q:'BGR', B:'QGRWH', R:'DGJ', J:'DKS', A:'CYV', Z:'CDV', Y:'HMA'};
+/* ritmos listos: nombre, partes (x fuerte, o suave, 16 semicorcheas) y el set de batería donde están todos sus instrumentos */
 const BEATS = [
   ['Rock básico', {K:'x.......x.x.....', S:'....x.......x...', H:'x.x.x.x.x.x.x.x.'}],
   ['Rock con empuje', {K:'x.....x.x.x.....', S:'....x.......x...', H:'x.x.x.x.x.x.x.x.', O:'..............x.'}],
   ['Pop', {K:'x.......x..x....', S:'....x.......x...', H:'xoxoxoxoxoxoxoxo', P:'....x.......x...'}],
   ['Balada', {K:'x.........x.....', S:'....x.......x...', H:'o.o.o.o.o.o.o.o.'}],
   ['Disco', {K:'x...x...x...x...', S:'....x.......x...', H:'xoxoxoxoxoxoxoxo', O:'..x...x...x...x.'}],
-  ['House', {K:'x...x...x...x...', P:'....x.......x...', O:'..x...x...x...x.', M:'oooooooooooooooo'}],
-  ['Techno', {K:'x...x...x...x...', H:'..x...x...x...x.', P:'....x.......x...', M:'.o.o.o.o.o.o.o.o', R:'......x......x..'}],
+  ['House', {K:'x...x...x...x...', P:'....x.......x...', O:'..x...x...x...x.', M:'oooooooooooooooo'}, 'acu'],
+  ['Techno', {K:'x...x...x...x...', H:'..x...x...x...x.', P:'....x.......x...', M:'.o.o.o.o.o.o.o.o', R:'......x......x..'}, 'acu'],
   ['Electro', {K:'x..x..x...x..x..', S:'....x.......x...', H:'x.xxx.xxx.xxx.xx'}],
   ['Hip hop boom bap', {K:'x.....x...x.....', S:'....x.......x...', H:'x.x.x.x.x.x.x.x.'}],
   ['Lo-fi', {K:'x.....x..x......', S:'....x.......x...', H:'o.o.o.o.o.o.o.oo'}],
@@ -2347,55 +2350,71 @@ const BEATS = [
   ['Funk', {K:'x..x......x..x..', S:'....x..o.o..x..o', H:'xoxoxoxoxoxoxoxo', O:'......x.........'}],
   ['Breakbeat', {K:'x.x.......xx....', S:'....x..o.o..x..o', H:'x.x.x.x.x.x.x.x.'}],
   ['Drum and bass', {K:'x.........x.....', S:'....x.......x...', H:'x.x.x.x.x.x.x.x.', O:'......x.........'}],
-  ['Reggaetón', {K:'x...x...x...x...', S:'...x..x....x..x.', H:'x.x.x.x.x.x.x.x.'}],
-  ['Dembow con pandereta', {K:'x...x...x...x...', S:'...x..x....x..x.', T:'..x...x...x...x.', M:'oooooooooooooooo'}],
-  ['Dancehall', {K:'x..x....x..x....', S:'......x.......x.', H:'x.x.x.x.x.x.x.x.'}],
   ['Reggae one drop', {K:'........x.......', S:'........x.......', H:'..x...x...x...x.', O:'......x.......x.'}],
-  ['Afrobeat', {K:'x.....x...x.....', S:'....x.......x.o.', H:'xoxxxoxxxoxxxoxx', V:'x..x..x..x..x...', M:'oooooooooooooooo'}],
-  ['Salsa', {V:'x..x..x...x.x...', C:'x.x.xxx.x.x.xxx.', G:'..o.x.oo..o.x.xx', B:'xoxoxoxoxoxoxoxo', U:'x.xxx.xxx.xxx.xx', K:'...x...x...x...x'}],
-  ['Merengue', {K:'x...x...x...x...', S:'x.xxx.xxx.xxx.xx', U:'xoxxxoxxxoxxxoxx', G:'..x...x...x...x.'}],
-  ['Cumbia', {K:'x...x...x...x...', U:'x.xxx.xxx.xxx.xx', G:'..x...xx..x...xx', C:'x...x...x...x...', M:'..x...x...x...x.'}],
-  ['Bachata', {B:'xoxxxoxxxoxxxoxx', U:'x.xxx.xxx.xxx.xx', K:'x.....x.x.....x.', C:'x...x...x...x...'}],
-  ['Bossa nova', {K:'x..x....x..x....', V:'x..x..x...x..x..', H:'oooooooooooooooo'}],
-  ['Son, clave 3-2', {V:'x..x..x...x.x...', G:'...x..xx...x..xx', D:'......x.......x.', M:'x.x.x.x.x.x.x.x.', K:'...x...x...x...x', C:'x...x...x...x...'}],
-  ['Son, clave 2-3', {V:'..x.x...x..x..x.', G:'...x..xx...x..xx', D:'......x.......x.', M:'x.x.x.x.x.x.x.x.', K:'...x...x...x...x', C:'x...x...x...x...'}],
-  ['Rumba guaguancó', {V:'x..x...x..x.x...', W:'x.xx.x.xx.x.xx.x', D:'......x.......x.', G:'..x...x.x.x...x.', Q:'....o......x.o..'}],
-  ['Cha-cha-chá', {C:'x...x...x...x...', U:'x.xxx.xxx.xxx.xx', G:'..x...xx..x...xx', D:'......x.......x.', K:'x.......x.......'}],
-  ['Mambo', {C:'x.xxx.xxx.xx.xx.', G:'..o.x.oo..o.x.xx', B:'xoxoxoxoxoxoxoxo', V:'..x.x...x..x..x.', K:'...x...x...x...x'}],
-  ['Timba', {K:'x..x..x...x.x...', S:'....x.......x...', C:'x.x.xxx.x.xxx.xx', G:'..o.x.oo..o.x.xx', H:'x.x.x.x.x.x.x.x.', X:'oooooooooooooooo'}],
-  ['Plena', {T:'x..x..x.x..x..x.', U:'x.xxx.xxx.xxx.xx', K:'x.......x.......', G:'..x...x...x...x.'}],
-  ['Bomba sicá', {K:'x..x..x.x..x..x.', G:'..x..x....x..x..', M:'xoxoxoxoxoxoxoxo', W:'x.x.x.x.x.x.x.x.'}],
-  ['Samba', {K:'x..x....x..x....', S:'x.xx.xx.x.xx.xx.', A:'x.x.xx.x.x.xx.x.', X:'xoxxxoxxxoxxxoxx', T:'xoxoxoxoxoxoxoxo', Y:'..x...x...x...x.'}],
-  ['Baião', {K:'x..x....x..x..x.', Y:'xoxoxoxoxoxoxoxo', A:'..x...x...x...x.', X:'oooooooooooooooo'}],
-  ['Vallenato paseo', {J:'x.xx.xxx.x.xx.xx', U:'x.xxx.xxx.xxx.xx', K:'x...x...x...x...', G:'..x...x...x...x.'}],
-  ['Champeta', {K:'x..x..x.x..x..x.', S:'....x.......x...', C:'x.x.x.x.x.x.x.x.', G:'..x...xx..x...xx', X:'oooooooooooooooo'}],
-  ['Calipso', {K:'x..x..x.x..x..x.', C:'x.xxx.xxx.xxx.xx', M:'xoxoxoxoxoxoxoxo', A:'x..x..x...x.x...', Y:'....x.......x...'}],
-  ['Moombahton', {K:'x...x...x...x...', S:'...x..x....x..x.', P:'....x.......x...', O:'..x...x...x...x.', W:'x..x..x...x.x...'}],
-  ['Perreo lento', {K:'x.....x.x.....x.', S:'...x..x....x..x.', H:'x.x.x.x.x.x.x.x.', T:'..x...x...x...x.'}],
-  ['Milonga', {K:'x..x..x.x..x..x.', S:'......x.......x.', X:'x.x.x.x.x.x.x.x.', W:'...x.......x....'}],
-  ['Bachata majao', {B:'x.xxx.xxx.xxx.xx', U:'xoxoxoxoxoxoxoxo', K:'x...x...x...x...', C:'..x...x...x...x.', D:'......x.......x.'}],
-  ['Merengue de calle', {K:'x..xx..xx..xx..x', S:'x.xxx.xxx.xxx.xx', U:'xoxxxoxxxoxxxoxx', C:'x...x...x...x...', G:'..x...x...x...x.'}],
-  ['Samba', {K:'x..xx..xx..xx..x', S:'o.xxo.xxo.xxo.xx', M:'xoxxxoxxxoxxxoxx', T:'..x...x...x...x.'}],
-  ['Tambores latinos', {G:'..o.x.oo..o.x.xx', B:'xoxoxoxoxoxoxoxo', C:'x.x.xxx.x.x.xxx.', V:'x..x..x...x.x...', M:'oooooooooooooooo', J:'x.....x...x.....'}]
+  ['Afrobeat', {K:'x.....x...x.....', S:'....x.......x.o.', H:'xoxxxoxxxoxxxoxx', C:'x..x..x..x..x...', M:'oooooooooooooooo'}, 'acu'],
+  /* urbanos */
+  ['Reggaetón', {K:'x...x...x...x...', S:'...x..x....x..x.', H:'x.x.x.x.x.x.x.x.'}, 'urb'],
+  ['Dembow con pandereta', {K:'x...x...x...x...', S:'...x..x....x..x.', T:'..x...x...x...x.', M:'oooooooooooooooo'}, 'urb'],
+  ['Perreo lento', {K:'x.....x.x.....x.', S:'...x..x....x..x.', H:'x.x.x.x.x.x.x.x.', T:'..x...x...x...x.'}, 'urb'],
+  ['Moombahton', {K:'x...x...x...x...', S:'...x..x....x..x.', P:'....x.......x...', O:'..x...x...x...x.', W:'x..x..x...x.x...'}, 'urb'],
+  ['Dancehall', {K:'x..x....x..x....', S:'......x.......x.', H:'x.x.x.x.x.x.x.x.', P:'......x.......x.'}, 'urb'],
+  ['Milonga', {K:'x..x..x.x..x..x.', S:'......x.......x.', M:'x.x.x.x.x.x.x.x.', W:'...x.......x....'}, 'urb'],
+  /* salsa y son: los 16 pasos son una clave completa */
+  ['Salsa', {V:'x..x..x...x.x...', C:'x.oox.oox.oox.oo', G:'..x.o.xx..x.o.xx', D:'....xx..........', B:'xoxoxoxoxoxoxoxo', U:'x.xxx.xxx.xxx.xx', K:'...o..x....o..x.'}, 'sal'],
+  ['Son, clave 3-2', {V:'x..x..x...x.x...', G:'..x.o.xx..x.o.xx', D:'....xx..........', B:'xoxoxoxoxoxoxoxo', U:'x.xxx.xxx.xxx.xx', C:'x.......x.......', K:'...o..x....o..x.'}, 'sal'],
+  ['Son, clave 2-3', {V:'..x.x...x..x..x.', G:'..x.o.xx..x.o.xx', D:'............xx..', B:'xoxoxoxoxoxoxoxo', U:'x.xxx.xxx.xxx.xx', C:'x.......x.......', K:'...o..x....o..x.'}, 'sal'],
+  ['Mambo', {V:'..x.x...x..x..x.', C:'x.x.xx.xx.xx.x.x', G:'..x.o.xx..x.o.xx', D:'............xx..', B:'xoxoxoxoxoxoxoxo', U:'x.xxx.xxx.xxx.xx', K:'...o..x....o..x.'}, 'sal'],
+  ['Cha-cha-chá', {C:'x...x...x...x...', U:'x.xxx.xxx.xxx.xx', G:'..x.o.xx..x.o.xx', D:'............xx..', V:'..x.x...x..x..x.', K:'x.......x.......'}, 'sal'],
+  ['Rumba guaguancó', {V:'x..x...x..x.x...', C:'x.xx.x.xx.x.xx.x', D:'o.....x.o.....x.', G:'...x......xx....', Q:'....o......x.o..', U:'oooooooooooooooo'}, 'sal'],
+  ['Timba', {K:'x..x..x...x.x...', S:'....x.......x...', C:'x.x.xx.xx.xx.x.x', G:'..x.o.xx..x.o.xx', D:'............xx..', U:'x.xxx.xxx.xxx.xx'}, 'car'],
+  ['Tambores latinos', {G:'..x.o.xx..x.o.xx', D:'....xx......xx..', B:'xoxoxoxoxoxoxoxo', C:'x.xx.x.xx.x.xx.x', V:'x..x..x...x.x...', M:'oooooooooooooooo', K:'x.....x...x.....'}, 'lat'],
+  /* caribe y colombia */
+  ['Merengue', {K:'x...x...x...x...', U:'x.xxx.xxx.xxx.xx', G:'x..x..xxx..x..xx', S:'....x.......x...', C:'x.x.x.x.x.x.x.x.'}, 'car'],
+  ['Merengue de calle', {K:'x...x...x...x...', S:'..x...x...x...x.', U:'xoxxxoxxxoxxxoxx', C:'x.x.x.x.x.x.x.x.', G:'x..x..xxx..x..xx', T:'..x...x...x...x.'}, 'car'],
+  ['Bachata', {B:'xoxoxoxxxoxoxoxx', U:'x.xxx.xxx.xxx.xx', K:'x.....x.x.....x.', C:'x...x...x...x...'}, 'lat'],
+  ['Bachata majao', {B:'x.xxx.xxx.xxx.xx', U:'xoxoxoxoxoxoxoxo', K:'x.....x.x.....x.', C:'..x...x...x...x.', D:'......x.......x.'}, 'lat'],
+  ['Cumbia', {K:'x...x...x...x...', U:'x.xxx.xxx.xxx.xx', G:'....x.......x...', D:'..xx...x..xx...x', C:'x...x...x...x...', T:'..x...x...x...x.'}, 'car'],
+  ['Vallenato paseo', {J:'x.xx.xxx.x.xx.xx', U:'x.xxx.xxx.xxx.xx', K:'x...x...x...x...', G:'..x...x...x...x.'}, 'car'],
+  ['Champeta', {K:'x..x..x.x..x..x.', S:'....x.......x...', C:'x.x.x.x.x.x.x.x.', G:'..x...xx..x...xx', U:'x.xxx.xxx.xxx.xx'}, 'car'],
+  ['Calipso', {K:'x..x..x.x..x..x.', S:'....x.......x...', C:'x.xxx.xxx.xxx.xx', T:'xoxoxoxoxoxoxoxo', G:'x..x..x...x.x...'}, 'car'],
+  ['Plena', {T:'x.x.x.xxx.x.x.xx', U:'x.xxx.xxx.xxx.xx', K:'x.......x.......', G:'..x...x...x...x.', D:'x..x..x.x..x..x.'}, 'car'],
+  ['Bomba sicá', {G:'x..xx.x.x..xx.x.', J:'x.xx.xx.x.xx.xx.', U:'xoxoxoxoxoxoxoxo', K:'x.......x.......', D:'......x.......x.'}, 'car'],
+  /* brasil */
+  ['Bossa nova', {K:'x..xx..xx..xx..x', V:'x..x..x...x..x..', M:'xoxoxoxoxoxoxoxo'}, 'lat'],
+  ['Samba', {K:'o...x...o...x...', S:'xoxxxoxxxoxxxoxx', A:'x...x.x...x.x...', Z:'..x.....x.....x.', T:'xoxoxoxoxoxoxoxo', M:'xoxxxoxxxoxxxoxx', Y:'..x...x...x...x.'}, 'bra'],
+  ['Samba batucada', {K:'o...x..xo...x..x', S:'xoxxxoxxxoxxxoxx', A:'x.x.xx.x.x.xx.x.', Z:'....x.......x...', T:'x.xxx.xxx.xxx.xx', M:'oooooooooooooooo'}, 'bra'],
+  ['Baião', {K:'x..x..x.x..x..x.', Y:'xoxoxoxoxoxoxoxo', S:'....o.......o...', A:'x...x...x...x...', X:'oooooooooooooooo'}, 'bra']
 ];
-function applyBeat(k){
+async function applyBeat(k){
   const b = BEATS[k]; if (!b) return;
-  const idx = {};
-  /* cada papel del ritmo busca su sonido primero en la batería y luego en los pads */
-  const order = pads.slice(NPAD).concat(pads.slice(0, NPAD));
-  Object.keys(ROLES).forEach(r => { const q = order.find(p => p.kind && ROLES[r].test(p.name)); if (q) idx[r] = q.i; });
-  if (Object.keys(idx).length < 2){ toast('Carga primero un set en la Batería para usar los ritmos listos.'); return; }
-  pushUndo();
-  pads.forEach((p, i) => { if (p.kind && Object.keys(ROLES).some(r => ROLES[r].test(p.name))){ patterns[pat][i].fill(0); LR(i).fill(0); OR(i).fill(0); SR(i).fill(0); CR(i).fill(0); RR(i).fill(0); } });
-  let used = 0;
-  Object.keys(b[1]).forEach(r => {
-    if (idx[r] === undefined) return; used++;
-    const str = b[1][r];
-    for (let q = 0; q < MAXS; q++){ const ch = str[q % 16]; patterns[pat][idx[r]][q] = q < total() ? (ch === 'x' ? 1 : ch === 'o' ? 0.55 : 0) : 0; }
+  const order = pads.slice(NPAD).concat(pads.slice(0, NPAD)), need = Object.keys(b[1]);
+  const find = () => { const m = {}; Object.keys(ROLES).forEach(r => { const q = order.find(p => p.kind && ROLES[r].test(p.name)); if (q) m[r] = q.i; }); return m; };
+  let idx = find(), note = '';
+  /* si faltan instrumentos y la batería no se usa en otros patrones, se carga el set del ritmo; si se usa, no se toca y se sustituye */
+  const kid = b[2] || 'demo', kitName = DKITS[kid] ? DKITS[kid][0] : '';
+  if (need.some(r => idx[r] === undefined)){
+    const busy = patterns.some((P, q) => q !== pat && P.slice(NPAD, N).some(row => row.some(Boolean)));
+    if (!busy && !legacy){ await drumKit(kid); idx = find(); $('#dKit').value = kid; note = 'cargué el set ' + kitName; }
+  }
+  if (!Object.keys(idx).length){ toast('Carga primero un set en la Batería para usar los ritmos listos.'); return; }
+  const used = {}, subbed = [];
+  need.forEach(r => {
+    let ch = idx[r];
+    if (ch === undefined){ const alt = (ROLE_SUB[r] || '').split('').find(a => idx[a] !== undefined && !need.includes(a)) || (ROLE_SUB[r] || '').split('').find(a => idx[a] !== undefined); if (alt !== undefined){ ch = idx[alt]; subbed.push(r); } }
+    if (ch === undefined) return;
+    (used[ch] = used[ch] || []).push(b[1][r]);
   });
-  paintSteps(); save();
+  pushUndo();
+  pads.forEach((p, i) => { if (i >= NPAD || (p.kind && Object.keys(ROLES).some(r => ROLES[r].test(p.name)))){ patterns[pat][i].fill(0); LR(i).fill(0); OR(i).fill(0); SR(i).fill(0); CR(i).fill(0); RR(i).fill(0); } });
+  Object.keys(used).forEach(ch => { for (let q = 0; q < total(); q++){ let v = 0; used[ch].forEach(str => { const c = str[q % str.length]; v = Math.max(v, c === 'x' ? 1 : c === 'o' ? 0.55 : 0); }); patterns[pat][+ch][q] = v; } });
+  /* el secuenciador muestra el pad elegido: si quedó en uno sin notas, se pasa al primero que sí tiene */
+  const chans = Object.keys(used).map(Number).sort((a, c) => a - c);
+  if (chans.length && !patterns[pat][sel].some(Boolean) && typeof select === 'function') select(chans[0]);
+  paintSteps(); for (let i = NPAD; i < N; i++) paintPad(i); save();
   $('#beatSel').value = k; $('#dBeat').value = k;
-  if (!used) toast('Este ritmo usa instrumentos que no están en la batería. Prueba con otro set.');
+  if (!chans.length){ toast('Este ritmo usa instrumentos que no están en la batería. Prueba con otro set.'); return; }
+  if (!note && subbed.length) note = 'usé sonidos parecidos; su set es ' + kitName;
+  toast(b[0] + ': ' + chans.length + ' partes en el patrón ' + LET[pat] + (note ? '; ' + note : '') + '.');
 }
 BEATS.forEach((b, k) => { const o2 = document.createElement('option'); o2.value = k; o2.textContent = b[0]; $('#dBeat').appendChild(o2); const o = document.createElement('option'); o.value = k; o.textContent = b[0]; $('#beatSel').appendChild(o); });
 $('#beatSel').addEventListener('change', e => { if (e.target.value !== '') applyBeat(+e.target.value); });
