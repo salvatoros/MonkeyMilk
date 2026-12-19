@@ -562,6 +562,7 @@ body.djon{padding-bottom:196px}
         <button class="btn" id="ccLearn">Asignar perilla de la Mikro</button>
         <button class="btn" id="scSrc">Dispara el sidechain</button>
         <button class="btn" id="slice">Cortar en pads</button>
+        <button class="btn" id="cutsRnd" hidden title="Escribe en el secuenciador una línea al azar que salta entre los cortes de este pad, sin cambiar el tono">Cortes al azar</button>
         <button class="btn" id="subsOff" hidden>Quitar cortes</button>
         <button class="btn" id="empty">Vaciar</button>
         <button class="btn" id="diagBtn">Diagnóstico</button>
@@ -711,7 +712,7 @@ const pads = Array.from({length:N}, (_, i) => ({
   i, name: demoOf(i) >= 0 ? DEMO[demoOf(i)] : '', kind: demoOf(i) >= 0 ? 'audio' : null, demo: demoOf(i) >= 0,
   buffer:null, video:null, vnode:null, vgain:null, url:null,
   vol:0.9, loop:false, start:0, end:1, hue:(i*22.5+18)%360,
-  arp:0, arpMode:'may', arpDir:'up', gate:0, arpT:0, gateT:0, hold:false, subs:null, ra:null, rb:null, drive:true, fxHit:'', vfx:{}, afx:{}, pan:0, rev:false, look:'',
+  arp:0, arpMode:'may', arpDir:'up', gate:0, arpT:0, gateT:0, hold:false, subs:null, ra:null, rb:null, drive:i < NPAD, fxHit:'', vfx:{}, afx:{}, pan:0, rev:false, look:'',
   pitch:0, mute:false, solo:false, lit:0, litShown:-1, src:null, playing:false, visT:-1e9, visVel:1, skipStep:-1, skipUntil:0
 }));
 const MAXS = 64;   /* un patrón guarda hasta 4 compases de 16 pasos */
@@ -2299,7 +2300,7 @@ function paintPanel(){
   $('#mute').classList.toggle('on', p.mute); $('#solo').classList.toggle('on', p.solo);
   $('#hold').classList.toggle('on', !!p.hold); $('#hold').disabled = !p.kind;
   $('#drive').classList.toggle('on', p.drive !== false); $('#drive').disabled = !p.kind; $('#silent').classList.toggle('on', !!p.silent); $('#silent').disabled = p.kind !== 'video'; $('#padFx').value = p.fxHit || ''; $('#padLook').value = p.look || ''; $('#padLook').disabled = p.kind !== 'video'; paintPfx();
-  $('#own').classList.toggle('on', !!over[pat][sel]); $('#own').textContent = 'Solo en patrón ' + LET[pat]; $('#subsOff').hidden = !(p.subs && p.subs.length);
+  $('#own').classList.toggle('on', !!over[pat][sel]); $('#own').textContent = 'Solo en patrón ' + LET[pat]; $('#subsOff').hidden = !(p.subs && p.subs.length); $('#cutsRnd').hidden = !(p.subs && p.subs.length > 1);
   $('#padPitch').value = p.pitch || 0; $('#pitchL').textContent = 'Tono ' + ((p.pitch || 0) > 0 ? '+' : '') + (p.pitch || 0);
   $('#padPitch').disabled = !p.kind; $('#padPan').value = p.pan || 0; $('#padPan').disabled = !p.kind; $('#panL').textContent = panText(p.pan || 0);
   $('#rev').classList.toggle('on', !!p.rev); $('#rev').disabled = !p.kind; paintAuto(); paintExtra(); paintClipInfo(); $('#fxPre').value = ''; if (dj.on) djOptions();
@@ -3383,6 +3384,36 @@ $('#slInside').addEventListener('click', () => {
   $('#slicer').hidden = true; paintPad(sl.pad); paintPanel();
   toast(m.length + ' cortes guardados dentro del pad ' + (sl.pad + 1) + '. Tócalo para entrar.');
 });
+/* cortes al azar: una línea que salta de un corte a otro del mismo pad, todos en su tono original.
+   Un motivo de un compás que se repite, con la segunda mitad cambiada en el último compás */
+function cutsRandom(i){
+  const p = pads[i], n = p.subs ? p.subs.length : 0;
+  if (n < 2){ toast('Este pad no tiene cortes. Usa "Cortar en pads" primero.'); return; }
+  const bar = () => {
+    const m = []; let prev = -1, rep = 0;
+    for (let st = 0; st < SL; st++){
+      const pr = st === 0 ? 1 : st % GRP === 0 ? 0.6 : st % 2 === 0 ? 0.42 : 0.14;
+      if (Math.random() >= pr) continue;
+      let k = st === 0 && Math.random() < 0.6 ? 0 : Math.floor(Math.random()*n);
+      if (k === prev && ++rep > 1){ k = (k + 1 + Math.floor(Math.random()*(n - 1))) % n; }
+      if (k !== prev) rep = 0; prev = k;
+      m.push([st, k, 1 + Math.floor(Math.random()*3), Math.random() < 0.28 ? 0.6 : 1, Math.random() < 0.1 ? 2 : 0]);
+    }
+    m.forEach((x, j) => { const nx = j + 1 < m.length ? m[j + 1][0] : SL; x[2] = Math.min(x[2], nx - x[0]); });
+    return m;
+  };
+  const motif = bar(), out = [];
+  for (let b = 0; b < plen[pat]; b++){
+    const last = plen[pat] > 1 && b === plen[pat] - 1, src = last ? motif.filter(x => x[0] < SL/2).concat(bar().filter(x => x[0] >= SL/2)) : motif;
+    src.forEach(x => out.push([b*SL + x[0], x[1], x[2], x[3], x[4]]));
+  }
+  pushUndo();
+  const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), C = CR(i), Q = RR(i); R.fill(0); L.fill(0); O.fill(0); S.fill(0); C.fill(0); Q.fill(0);
+  out.forEach(x => { if (x[0] < total()){ R[x[0]] = 2*(x[1] + 1) + x[3]; L[x[0]] = x[2]; Q[x[0]] = x[4]; } });
+  rollSel = null; rollMulti = []; paintSteps(); if (typeof drawRoll === 'function' && !$('#rack').hidden) drawRoll(); save();
+  toast('Línea al azar con ' + new Set(out.map(x => x[1])).size + ' de los ' + n + ' cortes de ' + pname(i).toLowerCase() + ', en el patrón ' + LET[pat] + '. Pulsa otra vez para otra.');
+}
+$('#cutsRnd').addEventListener('click', () => cutsRandom(sel));
 $('#subsOff').addEventListener('click', () => { pushUndo(); pads[sel].subs = null; if (bank === sel) closeBank(); paintPad(sel); paintPanel(); });
 $('#hold').addEventListener('click', () => { const p = pads[sel]; p.hold = !p.hold; paintPanel(); });
 $('#bankExit').addEventListener('click', closeBank);
@@ -3464,7 +3495,7 @@ async function loadPad(i, s, seen){
     if (s.name && !p.demo) p.name = s.name;
   }
   p.vfx = Object.assign({}, s.vfx); p.afx = Object.assign({}, s.afx);
-  p.drive = s.drive !== false; p.fxHit = FX.some(f => f.v && f.id === s.fxHit) ? s.fxHit : ''; p.look = LOOKS.some(x => x.id === s.look) ? s.look : ''; p.pan = clamp(+s.pan || 0, -1, 1); p.rev = !!s.rev; p.root = clamp(Math.round(+s.root || 0), 0, 11); p.vx = clamp(+s.vx || 0, -1, 1); p.vy = clamp(+s.vy || 0, -1, 1); p.vz = clamp(+s.vz || 1, 1, 4); if (p.kind && !p.demo){ if (+s.cbpm > 0) p.cbpm = clamp(+s.cbpm, 40, 240); p.sync = !!s.sync; } p.crop = s.crop && s.crop.w > 0.02 && s.crop.h > 0.02 ? {x:clamp(+s.crop.x || 0, 0, 1), y:clamp(+s.crop.y || 0, 0, 1), w:clamp(+s.crop.w, 0.02, 1), h:clamp(+s.crop.h, 0.02, 1)} : null;
+  p.drive = i >= NPAD && !legacy ? s.drive === true : s.drive !== false; p.fxHit = FX.some(f => f.v && f.id === s.fxHit) ? s.fxHit : ''; p.look = LOOKS.some(x => x.id === s.look) ? s.look : ''; p.pan = clamp(+s.pan || 0, -1, 1); p.rev = !!s.rev; p.root = clamp(Math.round(+s.root || 0), 0, 11); p.vx = clamp(+s.vx || 0, -1, 1); p.vy = clamp(+s.vy || 0, -1, 1); p.vz = clamp(+s.vz || 1, 1, 4); if (p.kind && !p.demo){ if (+s.cbpm > 0) p.cbpm = clamp(+s.cbpm, 40, 240); p.sync = !!s.sync; } p.crop = s.crop && s.crop.w > 0.02 && s.crop.h > 0.02 ? {x:clamp(+s.crop.x || 0, 0, 1), y:clamp(+s.crop.y || 0, 0, 1), w:clamp(+s.crop.w, 0.02, 1), h:clamp(+s.crop.h, 0.02, 1)} : null;
   paintPad(i);
 }
 async function applyProject(d){
@@ -4068,6 +4099,7 @@ function padMenu(i, x, y){
   hr();
   add('Cargar clip…', () => $('#file').click());
   add('Cambiar nombre', () => { if (window.golpeTab) window.golpeTab(0); const ni = $('#padNameIn'); ni.focus(); ni.select(); }, {off:!has});
+  add('Cortes al azar', () => cutsRandom(i), {off:!(pads[i].subs && pads[i].subs.length > 1)});
   add('Cortar en pads', () => { if (window.golpeTab) window.golpeTab(0); $('#slice').click(); }, {off:!has});
   hr();
   add(p.loop ? 'Quitar loop' : 'Loop', () => $('#loop').click(), {off:!has});
@@ -4129,7 +4161,7 @@ window.golpeDebug.step = () => step; window.golpeDebug.row = i => patterns[pat][
 window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[pat][k].filter(v => v != null).length).join(' '); window.golpeDebug.frame = i => [pads[i].vx, pads[i].vy, pads[i].vz].map(v => +(+v || 0).toFixed(2)).join(' ');
 window.golpeDebug.crop = (i, c) => { pads[i].crop = c; keepCrop(pads[i].file, c); paintPad(i); };
 window.golpeDebug.extra = () => JSON.stringify(extra); window.golpeDebug.peak = () => mPeak; window.golpeDebug.duck = () => duckBus ? duckBus.gain.value : -1;
-window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, crop:p.crop || null, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
+window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, drive:p.drive, crop:p.crop || null, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
 window.golpeDebug.owns = () => over.map(o => Object.keys(o).join(',')).join('|'); window.golpeDebug.pst = i => JSON.stringify({pitch:pads[i].pitch, arp:pads[i].arp, pan:pads[i].pan, afx:pads[i].afx});
 window.golpeDebug.lane = (i, k) => { const a = autos[pat][i + ':' + k]; return a ? a.slice(0, 16).map(v => v == null ? '·' : v).join(' ') : '(vacía)'; };
 window.golpeDebug.hidFake = () => { hidLast = ''; hidDev = {opened:true, sendReport:(id, b) => { window.__hid = [id, Array.from(b)]; return Promise.resolve(); }, close:() => Promise.resolve()}; };
