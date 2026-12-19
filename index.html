@@ -43,6 +43,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .stage canvas{display:block;width:100%;height:100%}
 .stage:fullscreen{border:0;border-radius:0}
 #chordPre,#bassSel{width:150px}
+.ytwin{position:fixed;z-index:60;left:24px;top:110px;width:500px;max-width:calc(100vw - 32px);background:var(--panel,#17161a);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
+.ythead{display:flex;gap:6px;align-items:center;padding:6px;cursor:grab;background:var(--bg);border-bottom:1px solid var(--line)}
+.ythead input{flex:1;min-width:0;height:28px}.ythead .btn{white-space:nowrap;flex:none}
+.ybody{position:relative;aspect-ratio:16/9;background:#000}.ybody iframe,#ytPlayer{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ynote{position:absolute;inset:auto 0 0 0;margin:0;padding:8px 10px;font-size:12px;color:#cfcfd4;background:linear-gradient(transparent,rgba(0,0,0,.8));pointer-events:none}
+.ytwin.recording{outline:2px solid #ff3b30}
 .cutamt{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap;height:30px}.cutamt input{width:86px}
 .hint{position:absolute;inset:0;display:grid;place-items:end center;padding-bottom:12px;color:var(--dim);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
 .stagebar{position:absolute;top:8px;right:8px;display:flex;gap:6px;opacity:.85}
@@ -514,7 +520,12 @@ body.djon{padding-bottom:196px}
         <button class="btn" id="cap">Grabar de pestaña</button>
         <button class="btn rec" id="arm" disabled>Modo grabar</button>
         <button class="btn" id="crop" disabled>Recortar</button>
+        <button class="btn" id="ytBtn" title="Abre YouTube dentro de MonkeyMilk: al grabar en un pad, el video arranca y se pausa solo">YouTube aquí</button>
       </div>
+      <div class="ytwin" id="ytWin" hidden role="dialog" aria-label="YouTube dentro de MonkeyMilk">
+  <div class="ythead" id="ytHead"><input id="ytUrl" type="text" placeholder="Pega el link de YouTube" aria-label="Link de YouTube"><button class="btn sm" id="ytOpen">Abrir</button><button class="btn sm rec" id="ytRec" disabled>Grabar este video</button><button class="btn sm" id="ytClose" aria-label="Cerrar">✕</button></div>
+  <div class="ybody" id="ytBody"><div id="ytPlayer"></div><p class="ynote" id="ytNote">Pega un link y pulsa Abrir. Luego Grabar este video: al mantener un pad, el video arranca solo y se pausa al soltar.</p></div>
+</div>
       <p class="note" id="capNote">Para samplear de YouTube: pulsa Grabar de pestaña y elige la pestaña del video.</p>
       <div class="padwrap"><div class="pads" id="pads"></div><div class="bank" id="bank" hidden></div></div>
       <div class="row keysrow"><p class="keys">Teclado: 1234 · QWER · ASDF · ZXCV · Espacio = Play</p><button class="btn sm on" id="bankExit" style="visibility:hidden">Salir de los cortes</button></div>
@@ -3293,7 +3304,7 @@ $('#mute').addEventListener('click', () => toggleMute(sel));
 $('#solo').addEventListener('click', () => toggleSolo(sel));
 /* R sobre el pad: graba en ese pad lo que suena en la pestaña capturada; otro clic y para */
 function padRec(i){
-  if (recorder){ if (recPad === i && recorder.state !== 'inactive') recorder.stop(); else toast('Ya se está grabando en el pad ' + (recPad + 1) + '.'); return; }
+  if (recorder){ if (recPad === i) recStop(); else toast('Ya se está grabando en el pad ' + (recPad + 1) + '.'); return; }
   if (!capStream){ toast('Elige primero la pestaña que quieres grabar; luego pulsa R en el pad.'); startCapture(); return; }
   select(i);
   if (holdStart(i, true)){ paintPad(i); toast('Grabando en el pad ' + (i + 1) + '. Pulsa R otra vez para parar.'); }
@@ -3777,9 +3788,9 @@ function paintCap(){
     : 'Modo grabar apagado: los pads vuelven a tocar. Actívalo para grabar otro clip.';
 }
 function stopCapture(){
-  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  recStop();
   if (capStream) capStream.getTracks().forEach(t => t.stop());
-  capStream = null; capVideo = null; armed = false; cropRect = null; cropping = false; paintCap();
+  capStream = null; capVideo = null; armed = false; cropRect = null; cropping = false; if (ytCap){ ytCap = false; ytEnd(); } paintCap();
 }
 async function startCapture(){
   if (capStream){ stopCapture(); return; }
@@ -3799,6 +3810,77 @@ async function startCapture(){
     toast('No se pudo capturar. Si estás en la página publicada, abre el archivo en Chrome en la laptop.');
   }
 }
+/* YouTube dentro de MonkeyMilk: se captura esta misma pestaña recortada al reproductor, así el pad puede darle play y pausa al video */
+let ytP = null, ytReady = false, ytCap = false, ytCrop = null, ytApi = null;
+function ytId(u){ const m = String(u).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(String(u).trim()) ? String(u).trim() : ''); }
+function ytStart(u){ const m = String(u).match(/[?&](?:t|start)=(\d+)(?:s)?/); return m ? +m[1] : 0; }
+function ytLoadApi(){
+  if (ytApi) return ytApi;
+  ytApi = new Promise((res, rej) => {
+    if (window.YT && window.YT.Player) return res();
+    const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch (e) {} res(); };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = () => rej(new Error('api')); document.head.appendChild(sc);
+    setTimeout(() => rej(new Error('tiempo')), 9000);
+  });
+  ytApi.catch(() => { ytApi = null; });
+  return ytApi;
+}
+function ytPaint(){ $('#ytRec').disabled = !ytReady; $('#ytRec').classList.toggle('on', ytCap); $('#ytRec').textContent = ytCap ? 'Dejar de grabar' : 'Grabar este video'; $('#ytWin').classList.toggle('recording', !!(recorder && ytCap)); }
+async function ytOpen(){
+  const u = $('#ytUrl').value, id = ytId(u);
+  if (!id){ toast('Ese link no parece de YouTube. Copia el link del video desde la barra de direcciones.'); return; }
+  if (location.protocol === 'file:') toast('Desde un archivo local YouTube no deja reproducir. Usa MonkeyMilk en salvatoros.github.io.');
+  $('#ytNote').textContent = 'Cargando…';
+  try { await ytLoadApi(); } catch (e) { $('#ytNote').textContent = 'No se pudo cargar YouTube aquí. Abre MonkeyMilk en salvatoros.github.io y vuelve a intentarlo.'; return; }
+  ytReady = false; ytPaint();
+  const opts = {videoId:id, playerVars:{start:ytStart(u), rel:0, modestbranding:1, playsinline:1, iv_load_policy:3}};
+  if (ytP && ytP.loadVideoById){ ytP.cueVideoById({videoId:id, startSeconds:ytStart(u)}); ytReady = true; ytPaint(); $('#ytNote').hidden = true; return; }
+  ytP = new YT.Player('ytPlayer', Object.assign(opts, {events:{
+    onReady: () => { ytReady = true; $('#ytNote').hidden = true; ytPaint(); },
+    onError: e => { $('#ytNote').hidden = false; $('#ytNote').textContent = e.data === 101 || e.data === 150 || e.data === 153 ? 'Este video no deja verse dentro de otras páginas. Prueba otro, o usa Grabar de pestaña con la pestaña de YouTube.' : 'YouTube no pudo abrir este video.'; }
+  }}));
+}
+$('#ytBtn').addEventListener('click', () => { const w = $('#ytWin'); w.hidden = !w.hidden; if (!w.hidden) setTimeout(() => $('#ytUrl').focus(), 0); else { if (ytCap) stopCapture(); try { ytP && ytP.pauseVideo(); } catch (e) {} } $('#ytBtn').classList.toggle('on', !w.hidden); });
+$('#ytClose').addEventListener('click', () => $('#ytBtn').click());
+$('#ytOpen').addEventListener('click', ytOpen);
+$('#ytUrl').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') ytOpen(); });
+$('#ytUrl').addEventListener('keyup', e => e.stopPropagation());
+/* la ventana se arrastra desde la barra y recuerda su lugar */
+(() => { const w = $('#ytWin'), h = $('#ytHead'); let d = null;
+  try { const q = JSON.parse(localStorage.getItem('mm-yt') || 'null'); if (q){ w.style.left = q[0] + 'px'; w.style.top = q[1] + 'px'; } } catch (e) {}
+  h.addEventListener('pointerdown', e => { if (e.target.closest('input,button')) return; d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!d) return; const x = clamp(e.clientX - d[0], 0, innerWidth - 120), y = clamp(e.clientY - d[1], 0, innerHeight - 40); w.style.left = x + 'px'; w.style.top = y + 'px'; });
+  h.addEventListener('pointerup', () => { if (!d) return; d = null; try { localStorage.setItem('mm-yt', JSON.stringify([w.offsetLeft, w.offsetTop])); } catch (e) {} });
+})();
+async function ytCapture(){
+  if (ytCap){ stopCapture(); return; }
+  if (capStream) stopCapture();
+  initAudio();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ toast('Este navegador no puede grabar. Usa Chrome en la laptop.'); return; }
+  try {
+    capStream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30}, audio:true, preferCurrentTab:true, selfBrowserSurface:'include', surfaceSwitching:'exclude'});
+  } catch (e) { capStream = null; paintCap(); toast('No se pudo grabar. En el aviso de Chrome elige "Esta pestaña" y deja activado compartir el audio.'); return; }
+  const tr = capStream.getVideoTracks()[0];
+  ytCrop = null;
+  /* recorte exacto al reproductor si Chrome lo permite; si no, el recuadro de la ventana en la pantalla */
+  try { if (window.CropTarget && tr.cropTo){ await tr.cropTo(await CropTarget.fromElement($('#ytBody'))); ytCrop = 'exacto'; } } catch (e) { ytCrop = null; }
+  if (!ytCrop){ const r = $('#ytBody').getBoundingClientRect(); cropRect = {x:clamp(r.left/innerWidth, 0, 1), y:clamp(r.top/innerHeight, 0, 1), w:clamp(r.width/innerWidth, 0.02, 1), h:clamp(r.height/innerHeight, 0.02, 1)}; }
+  capVideo = document.createElement('video'); capVideo.muted = true; capVideo.playsInline = true; capVideo.srcObject = capStream; const pr = capVideo.play(); if (pr && pr.catch) pr.catch(() => {});
+  tr.addEventListener('ended', stopCapture);
+  ytCap = true; armed = true; $('#hint').hidden = true; paintCap(); ytPaint();
+  if (!capStream.getAudioTracks().length) toast('Grabando sin sonido. Vuelve a pulsar y activa "Compartir también el audio de la pestaña".');
+  else toast('Listo. Mantén un pad: el video arranca solo y se guarda al soltar.' + (ytCrop ? '' : ' No muevas la ventana mientras grabas.'));
+}
+$('#ytRec').addEventListener('click', ytCapture);
+let ytMute = null;
+function ytBegin(){ try { ytP.playVideo(); } catch (e) {} if (mgain && ytMute === null){ ytMute = mgain.gain.value; mgain.gain.setTargetAtTime(0, ctx.currentTime, 0.01); } }
+function ytEnd(){ try { ytP && ytP.pauseVideo(); } catch (e) {} if (mgain && ytMute !== null){ mgain.gain.setTargetAtTime(ytMute, ctx.currentTime, 0.02); ytMute = null; } ytPaint(); }
+/* parar una grabación que todavía no arrancó (esperando que YouTube empiece) o que ya está grabando */
+function recStop(){
+  if (!recorder) return;
+  if (recorder.state === 'inactive'){ clearTimeout(recorder._wait); recorder = null; recPad = -1; recLatch = false; ytEnd(); for (let i = 0; i < N; i++) paintPad(i); return; }
+  recorder.stop();
+}
 let recLatch = false;
 function holdStart(i, force){
   if ((!armed && !force) || !capStream || recorder || !window.MediaRecorder) return false;
@@ -3811,7 +3893,7 @@ function holdStart(i, force){
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const dur = (performance.now() - recT0)/1000;
-    recorder = null; recPad = -1; recCv = null; recLatch = false; paintPad(i);
+    recorder = null; recPad = -1; recCv = null; recLatch = false; paintPad(i); if (ytCap) ytEnd();
     if (dur < 0.15 || !chunks.length){ toast('Muy corto. Graba al menos un instante.'); return; }
     Promise.resolve(loadFile(i, new File([new Blob(chunks, {type:'video/webm'})], 'Sample ' + (i + 1) + '.webm', {type:'video/webm'}), dur)).then(() => {
       const p = pads[i]; if (p.kind !== 'video') return;
@@ -3819,10 +3901,17 @@ function holdStart(i, force){
       if (!p.video.videoWidth) toast('Esta grabación salió sin imagen, solo con sonido. Revisa que elegiste la pestaña del video y vuelve a grabar.');
     });
   };
-  stopPad(i); r.start(); recorder = r; recPad = i; recT0 = performance.now(); recLatch = !!force;
+  stopPad(i); recorder = r; recPad = i; recLatch = !!force;
+  if (ytCap && ytP && ytReady){
+    /* el pad le da play al video y la grabación empieza cuando YouTube ya está sonando, para no guardar un arranque en negro */
+    const go = () => { if (recorder !== r || r.state !== 'inactive') return; clearTimeout(r._wait); r.start(); recT0 = performance.now(); ytPaint(); };
+    let st = -1; try { st = ytP.getPlayerState(); } catch (e) {}
+    ytBegin();
+    if (st === 1) go(); else { r._wait = setTimeout(go, 1500); const poll = () => { if (recorder !== r || r.state !== 'inactive') return; let s2 = -1; try { s2 = ytP.getPlayerState(); } catch (e) {} if (s2 === 1) go(); else setTimeout(poll, 40); }; poll(); }
+  } else { r.start(); recT0 = performance.now(); }
   return true;
 }
-function holdEnd(i){ stopArp(i); if (pads[i].hold) releasePad(i); if (recorder && recPad === i && !recLatch && recorder.state !== 'inactive') recorder.stop(); }
+function holdEnd(i){ stopArp(i); if (pads[i].hold) releasePad(i); if (recorder && recPad === i && !recLatch) recStop(); }
 $('#cap').addEventListener('click', startCapture);
 $('#arm').addEventListener('click', () => { if (!capStream) return; armed = !armed; paintCap(); });
 window.addEventListener('pointerdown', () => { if (ctx && ctx.state === 'suspended') ctx.resume(); });
