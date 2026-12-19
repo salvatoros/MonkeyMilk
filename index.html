@@ -2100,7 +2100,8 @@ function frame(now){
     paintMeter();
   }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  if ((armed || cropping) && capVideo && capVideo.readyState >= 2 && capVideo.videoWidth){
+  /* la vista previa de la captura solo sale al grabar de otra pestaña; con YouTube aquí el video ya se ve en su ventana */
+  if ((armed || cropping) && !ytCap && capVideo && capVideo.readyState >= 2 && capVideo.videoWidth){
     const vw = capVideo.videoWidth, vh = capVideo.videoHeight, c = (cropping || !cropRect) ? FULL : cropRect;
     const sw = c.w*vw, sh = c.h*vh, sc = Math.min(W/sw, H/sh), dw = sw*sc, dh = sh*sc;
     g.drawImage(capVideo, c.x*vw, c.y*vh, sw, sh, (W - dw)/2, (H - dh)/2, dw, dh);
@@ -2122,8 +2123,8 @@ function frame(now){
         else { v.pause(); p.playing = false; continue; }
       }
       if (!v.videoWidth && v.readyState >= 2 && !v._warn && now - p.visT > 700){ v._warn = 1; toast('El clip de «' + p.name + '» no trae imagen, solo sonido. Vuelve a grabarlo eligiendo la pestaña del video.'); }
-      if (v.readyState >= 1 && v.videoWidth){
-        if (gl && !p.noVid) layers.push(p);
+      if (v.readyState >= 1 && v.videoWidth && !p.noVid){
+        if (gl) layers.push(p);
         else {
           const sc = Math.max(W/v.videoWidth, H/v.videoHeight), dw = v.videoWidth*sc, dh = v.videoHeight*sc;
           g.globalAlpha = 0.45 + 0.55*p.visVel;
