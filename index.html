@@ -3596,7 +3596,7 @@ function snapshot(){
   syncOut();
   const ov = [];
   over.forEach((o, k) => Object.keys(o).forEach(i => { const e = serPad(o[i]); e.k = k; e.i = +i; ov.push(e); }));
-  return {v:2, name:projName, bpm, swing, sig, plen, patterns, song, fx, look, noteMap, ratio, autos, extra,
+  return {v:2, name:projName, bpm, swing, sig, plen, patterns, song, fx, look, noteMap, ratio, autos, extra, cur:pat, csel:sel,
     pads: pads.map((p, i) => serPad(over[pat][i] && base[i] ? base[i] : p)), over: ov};
 }
 function paintFx(){
@@ -3654,6 +3654,9 @@ async function applyProject(d){
   if (d.look) setLook(d.look);
   setRatio(d.ratio); autos = goodAutos(d.autos); extra = goodExtra(d.extra); paintExtra();
   projName = d.name || ''; $('#projName').value = projName; $('#bpm').value = bpm; $('#swing').value = swing;
+  /* vuelve al patrón y al pad en que se estaba trabajando */
+  if (Number.isInteger(d.cur) && d.cur > 0 && d.cur < NP) setPat(d.cur);
+  if (Number.isInteger(d.csel) && d.csel >= 0 && d.csel < N && d.csel !== sel) select(d.csel);
   applyAudioFx(); paintFx(); paintPats(); paintPanel(); paintSteps(); paintSong(); save();
 }
 function dbOp(mode, fn, store){
@@ -4457,7 +4460,7 @@ const fkeys = new WeakMap(), stored = new Set();
 let fseq = 0, autoSig = '', autoBusy = false, booting = true;
 function fkey(f){ if (!f) return ''; if (!fkeys.has(f)) fkeys.set(f, 'f' + Date.now().toString(36) + '-' + (++fseq)); return fkeys.get(f); }
 function stateSig(){
-  return JSON.stringify([extra, projName, bpm, swing, sig, patterns, song, fx, look, plen,
+  return JSON.stringify([pat, sel, extra, projName, bpm, swing, sig, patterns, song, fx, look, plen,
     over.map((o, k) => Object.keys(o).map(i => { const q = k === pat ? pads[i] : o[i]; return [i, q.name, q.kind, q.vol, q.pitch, q.start, q.end, q.subs, q.vfx, q.afx, fkey(q.file)]; })),
     pads.map(p => [p.name, p.kind, p.demo, p.vol, p.pitch, p.arp, p.arpMode, p.arpDir, p.gate, p.loop, p.mute, p.solo, p.silent, p.noVid, p.start, p.end, p.hold, p.subs, p.drive, p.fxHit, p.look, p.pan, p.rev, p.root, p.vx, p.vy, p.vz, p.crop, p.cbpm, p.sync, p.syn, p.vfx, p.afx, fkey(p.file)]), ratio, autos]);
 }
