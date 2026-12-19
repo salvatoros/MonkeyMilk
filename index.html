@@ -49,6 +49,17 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ybody{position:relative;aspect-ratio:16/9;background:#000}.ybody iframe,#ytPlayer{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ynote{position:absolute;inset:auto 0 0 0;margin:0;padding:8px 10px;font-size:12px;color:#cfcfd4;background:linear-gradient(transparent,rgba(0,0,0,.8));pointer-events:none}
 .ytwin.recording{outline:2px solid #ff3b30}
+.ybody iframe{pointer-events:auto}.ytwin.recording .ybody iframe{pointer-events:none}
+.ycrop{position:absolute;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:1px dashed rgba(255,255,255,.7);z-index:2}
+.ycropui{position:absolute;inset:0;z-index:3;cursor:crosshair}
+.yctl{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--line);background:var(--bg)}
+.yctl input{flex:1;min-width:0}.yctl span{font:12px/1 var(--mono,ui-monospace,monospace);color:var(--dim);width:92px;text-align:right;white-space:nowrap}.yctl .btn{flex:none;white-space:nowrap}
+.credwin{position:fixed;z-index:61;left:50%;top:90px;transform:translateX(-50%);width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 130px);display:flex;flex-direction:column;background:var(--panel,#17161a);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.crhead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}.crhead b{flex:none}.crhead .dim{flex:1;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crhead .btn{flex:none;white-space:nowrap}
+.crlist{overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:8px;min-height:60px;scrollbar-width:thin}
+.critem{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px}
+.critem input{min-width:0;height:28px}.critem .u{grid-column:1 / 3}.critem small{grid-column:1 / 4;color:var(--dim);font-size:11.5px}
+#credText{margin:0 10px 10px;height:96px;resize:none;font:12px/1.4 var(--mono,ui-monospace,monospace)}
 .cutamt{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap;height:30px}.cutamt input{width:86px}
 .hint{position:absolute;inset:0;display:grid;place-items:end center;padding-bottom:12px;color:var(--dim);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
 .stagebar{position:absolute;top:8px;right:8px;display:flex;gap:6px;opacity:.85}
@@ -522,9 +533,15 @@ body.djon{padding-bottom:196px}
         <button class="btn" id="crop" disabled>Recortar</button>
         <button class="btn" id="ytBtn" title="Abre YouTube dentro de MonkeyMilk: al grabar en un pad, el video arranca y se pausa solo">YouTube aquí</button>
       </div>
-      <div class="ytwin" id="ytWin" hidden role="dialog" aria-label="YouTube dentro de MonkeyMilk">
-  <div class="ythead" id="ytHead"><input id="ytUrl" type="text" placeholder="Pega el link de YouTube" aria-label="Link de YouTube"><button class="btn sm" id="ytOpen">Abrir</button><button class="btn sm rec" id="ytRec" disabled>Grabar este video</button><button class="btn sm" id="ytClose" aria-label="Cerrar">✕</button></div>
-  <div class="ybody" id="ytBody"><div id="ytPlayer"></div><p class="ynote" id="ytNote">Pega un link y pulsa Abrir. Luego Grabar este video: al mantener un pad, el video arranca solo y se pausa al soltar.</p></div>
+      <div class="credwin" id="credWin" hidden role="dialog" aria-label="Créditos de los clips">
+  <div class="crhead"><b>Créditos de los clips</b><span class="dim" id="credCount"></span><button class="btn sm" id="credAdd">Añadir link</button><button class="btn sm on" id="credCopy">Copiar todo</button><button class="btn sm" id="credClose" aria-label="Cerrar">✕</button></div>
+  <div class="crlist" id="credList"></div>
+  <textarea id="credText" readonly aria-label="Texto de créditos para copiar"></textarea>
+</div>
+<div class="ytwin" id="ytWin" hidden role="dialog" aria-label="YouTube dentro de MonkeyMilk">
+  <div class="ythead" id="ytHead"><input id="ytUrl" type="text" placeholder="Pega el link de YouTube" aria-label="Link de YouTube"><button class="btn sm" id="ytOpen">Abrir</button><button class="btn sm" id="ytCropBtn" title="Elige qué parte del video se graba, sin el título ni la barra">Recortar</button><button class="btn sm rec" id="ytRec" disabled>Grabar este video</button><button class="btn sm" id="ytClose" aria-label="Cerrar">✕</button></div>
+  <div class="ybody" id="ytBody"><div id="ytPlayer"></div><div class="ycrop" id="ytCropBox" aria-hidden="true"></div><div class="ycropui" id="ytCropUi" hidden></div><p class="ynote" id="ytNote">Pega un link y pulsa Abrir. Luego Grabar este video: al mantener un pad, el video arranca solo y se pausa al soltar.</p></div>
+  <div class="yctl"><button class="btn sm" id="ytPlay" aria-label="Reproducir o pausar">▶</button><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="Posición del video"><span id="ytTime">0:00 / 0:00</span><button class="btn sm" id="ytCredBtn">Créditos</button></div>
 </div>
       <p class="note" id="capNote">Para samplear de YouTube: pulsa Grabar de pestaña y elige la pestaña del video.</p>
       <div class="padwrap"><div class="pads" id="pads"></div><div class="bank" id="bank" hidden></div></div>
@@ -649,7 +666,7 @@ body.djon{padding-bottom:196px}
     </section>
   </div>
 </div>
-<footer class="foot"><span>MonkeyMilk <b id="verNow"></b> · By Salvatoros</span><button class="lnk" id="verBtn" aria-expanded="false">Versiones</button><ol class="vers" id="verList" hidden></ol></footer>
+<footer class="foot"><span>MonkeyMilk <b id="verNow"></b> · By Salvatoros</span><button class="lnk" id="credBtn">Créditos de clips</button><button class="lnk" id="verBtn" aria-expanded="false">Versiones</button><ol class="vers" id="verList" hidden></ol></footer>
 <button class="dtab" id="drawerTab" aria-expanded="false" aria-controls="drawer">Biblioteca</button>
 <aside class="drawer" id="drawer" inert aria-label="Biblioteca">
   <div class="row nw"><h2>Biblioteca</h2><button class="btn sm" id="drawerClose">Cerrar</button></div>
@@ -769,7 +786,7 @@ let autos = goodAutos(store.autos);
 /* modo DJ: estado de los dos decks y del crossfader */
 const dj = {on:false, x:0.5, cue:'off', d:[{pad:-1, cue:false, f:0, vol:1, roll:null}, {pad:-1, cue:false, f:0, vol:1, roll:null}]};
 /* ajustes sueltos del proyecto: texto encima, pad que dispara el sidechain, volumen general, perillas de la Mikro */
-function goodExtra(e){ e = e && typeof e === 'object' ? e : {}; const cc = {}; if (e.cc && typeof e.cc === 'object') Object.keys(e.cc).forEach(k => { if (/^\d+$/.test(k) && typeof e.cc[k] === 'string') cc[k] = e.cc[k]; }); return {ts: typeof e.ts === 'string' && /^[a-z]{2,8}$/.test(e.ts) ? e.ts : 'bold', ta: typeof e.ta === 'string' && /^[a-z0-9]{2,8}$/.test(e.ta) ? e.ta : 'pulse', pn: Array.from({length:NP}, (_, k) => Array.isArray(e.pn) && typeof e.pn[k] === 'string' ? e.pn[k].slice(0, 14) : ''), tr: typeof e.tr === 'string' && /^[a-z]{2,8}$/.test(e.tr) ? e.tr : '', text: typeof e.text === 'string' ? e.text.slice(0, 60) : '', sc: e.sc >= 0 && e.sc < N ? Math.round(e.sc) : (legacy ? 0 : NPAD), vol: typeof e.vol === 'number' ? clamp(e.vol, 0, 1.2) : 1, cc}; }
+function goodExtra(e){ e = e && typeof e === 'object' ? e : {}; const cc = {}; if (e.cc && typeof e.cc === 'object') Object.keys(e.cc).forEach(k => { if (/^\d+$/.test(k) && typeof e.cc[k] === 'string') cc[k] = e.cc[k]; }); return {ts: typeof e.ts === 'string' && /^[a-z]{2,8}$/.test(e.ts) ? e.ts : 'bold', ta: typeof e.ta === 'string' && /^[a-z0-9]{2,8}$/.test(e.ta) ? e.ta : 'pulse', pn: Array.from({length:NP}, (_, k) => Array.isArray(e.pn) && typeof e.pn[k] === 'string' ? e.pn[k].slice(0, 14) : ''), tr: typeof e.tr === 'string' && /^[a-z]{2,8}$/.test(e.tr) ? e.tr : '', text: typeof e.text === 'string' ? e.text.slice(0, 60) : '', sc: e.sc >= 0 && e.sc < N ? Math.round(e.sc) : (legacy ? 0 : NPAD), vol: typeof e.vol === 'number' ? clamp(e.vol, 0, 1.2) : 1, cc, cred: Array.isArray(e.cred) ? e.cred.filter(c => c && typeof c === 'object').slice(0, 300).map(c => ({id: typeof c.id === 'string' ? c.id.slice(0, 20) : '', title: String(c.title || '').slice(0, 160), author: String(c.author || '').slice(0, 100), url: String(c.url || '').slice(0, 300), src: c.src === 'tab' ? 'tab' : 'yt', t: Array.isArray(c.t) ? c.t.filter(x => Array.isArray(x) && x.length === 2).slice(0, 40).map(x => [+x[0] || 0, +x[1] || 0]) : [], pads: Array.isArray(c.pads) ? c.pads.slice(0, 40).map(String) : [], at: +c.at || 0})) : []}; }
 let extra = goodExtra(store.extra);
 const autoTouch = {}; let autoUndoT = 0;
 const goodLen = a => Array.from({length:NP}, (_, k) => Array.isArray(a) && [1, 2, 4].includes(a[k]) ? a[k] : 1);
@@ -3800,7 +3817,7 @@ async function startCapture(){
   try {
     const opts = {video:{frameRate:30}, audio:true};
     try { if (window.CaptureController){ const c = new CaptureController(); c.setFocusBehavior('no-focus-change'); opts.controller = c; } } catch (e) {}
-    capStream = await navigator.mediaDevices.getDisplayMedia(opts);
+    capStream = await navigator.mediaDevices.getDisplayMedia(opts); capSess = Date.now();
     capVideo = document.createElement('video'); capVideo.muted = true; capVideo.playsInline = true; capVideo.srcObject = capStream;
     const pr = capVideo.play(); if (pr && pr.catch) pr.catch(() => {});
     capStream.getVideoTracks()[0].addEventListener('ended', stopCapture);
@@ -3834,7 +3851,7 @@ async function ytOpen(){
   $('#ytNote').textContent = 'Cargando…';
   try { await ytLoadApi(); } catch (e) { $('#ytNote').textContent = 'No se pudo cargar YouTube aquí. Abre MonkeyMilk en salvatoros.github.io y vuelve a intentarlo.'; return; }
   ytReady = false; ytPaint();
-  const opts = {videoId:id, playerVars:{start:ytStart(u), rel:0, modestbranding:1, playsinline:1, iv_load_policy:3}};
+  const opts = {videoId:id, playerVars:{start:ytStart(u), rel:0, modestbranding:1, playsinline:1, iv_load_policy:3, controls:0, disablekb:1, fs:0, cc_load_policy:0}};
   if (ytP && ytP.loadVideoById){ ytP.cueVideoById({videoId:id, startSeconds:ytStart(u)}); ytReady = true; ytPaint(); $('#ytNote').hidden = true; return; }
   ytP = new YT.Player('ytPlayer', Object.assign(opts, {events:{
     onReady: () => { ytReady = true; $('#ytNote').hidden = true; ytPaint(); },
@@ -3864,8 +3881,8 @@ async function ytCapture(){
   const tr = capStream.getVideoTracks()[0];
   ytCrop = null;
   /* recorte exacto al reproductor si Chrome lo permite; si no, el recuadro de la ventana en la pantalla */
-  try { if (window.CropTarget && tr.cropTo){ await tr.cropTo(await CropTarget.fromElement($('#ytBody'))); ytCrop = 'exacto'; } } catch (e) { ytCrop = null; }
-  if (!ytCrop){ const r = $('#ytBody').getBoundingClientRect(); cropRect = {x:clamp(r.left/innerWidth, 0, 1), y:clamp(r.top/innerHeight, 0, 1), w:clamp(r.width/innerWidth, 0.02, 1), h:clamp(r.height/innerHeight, 0.02, 1)}; }
+  try { if (window.CropTarget && tr.cropTo){ await tr.cropTo(await CropTarget.fromElement($('#ytCropBox'))); ytCrop = 'exacto'; } } catch (e) { ytCrop = null; }
+  if (!ytCrop){ const r = $('#ytCropBox').getBoundingClientRect(); cropRect = {x:clamp(r.left/innerWidth, 0, 1), y:clamp(r.top/innerHeight, 0, 1), w:clamp(r.width/innerWidth, 0.02, 1), h:clamp(r.height/innerHeight, 0.02, 1)}; }
   capVideo = document.createElement('video'); capVideo.muted = true; capVideo.playsInline = true; capVideo.srcObject = capStream; const pr = capVideo.play(); if (pr && pr.catch) pr.catch(() => {});
   tr.addEventListener('ended', stopCapture);
   ytCap = true; armed = true; $('#hint').hidden = true; paintCap(); ytPaint();
@@ -3873,6 +3890,75 @@ async function ytCapture(){
   else toast('Listo. Mantén un pad: el video arranca solo y se guarda al soltar.' + (ytCrop ? '' : ' No muevas la ventana mientras grabas.'));
 }
 $('#ytRec').addEventListener('click', ytCapture);
+/* recorte del video de YouTube: por defecto quita la franja del título arriba y la de la barra abajo; se cambia arrastrando un recuadro */
+let ytBox = {x:0, y:0.13, w:1, h:0.74};
+try { const q = JSON.parse(localStorage.getItem('mm-ytcrop') || 'null'); if (q && q.w > 0.05 && q.h > 0.05) ytBox = q; } catch (e) {}
+function ytBoxPaint(){ const b = $('#ytCropBox'); b.style.left = ytBox.x*100 + '%'; b.style.top = ytBox.y*100 + '%'; b.style.width = ytBox.w*100 + '%'; b.style.height = ytBox.h*100 + '%'; }
+ytBoxPaint();
+async function ytApplyCrop(){
+  if (!ytCap || !capStream) return;
+  const tr = capStream.getVideoTracks()[0];
+  if (ytCrop === 'exacto'){ try { await tr.cropTo(await CropTarget.fromElement($('#ytCropBox'))); } catch (e) {} }
+  else { const r = $('#ytCropBox').getBoundingClientRect(); cropRect = {x:clamp(r.left/innerWidth, 0, 1), y:clamp(r.top/innerHeight, 0, 1), w:clamp(r.width/innerWidth, 0.02, 1), h:clamp(r.height/innerHeight, 0.02, 1)}; }
+}
+$('#ytCropBtn').addEventListener('click', () => { const u = $('#ytCropUi'); u.hidden = !u.hidden; $('#ytCropBtn').classList.toggle('on', !u.hidden); $('#ytCropBtn').textContent = u.hidden ? 'Recortar' : 'Listo'; if (u.hidden) ytApplyCrop(); else toast('Arrastra un recuadro sobre el video con la parte que quieres grabar.'); });
+(() => { const u = $('#ytCropUi'); let a = null;
+  const at = e => { const r = u.getBoundingClientRect(); return [clamp((e.clientX - r.left)/r.width, 0, 1), clamp((e.clientY - r.top)/r.height, 0, 1)]; };
+  u.addEventListener('pointerdown', e => { a = at(e); u.setPointerCapture(e.pointerId); });
+  u.addEventListener('pointermove', e => { if (!a) return; const b = at(e); ytBox = {x:Math.min(a[0], b[0]), y:Math.min(a[1], b[1]), w:Math.max(0.05, Math.abs(b[0] - a[0])), h:Math.max(0.05, Math.abs(b[1] - a[1]))}; ytBoxPaint(); });
+  u.addEventListener('pointerup', () => { if (!a) return; a = null; try { localStorage.setItem('mm-ytcrop', JSON.stringify(ytBox)); } catch (e) {} ytApplyCrop(); });
+  u.addEventListener('dblclick', () => { ytBox = {x:0, y:0, w:1, h:1}; ytBoxPaint(); try { localStorage.setItem('mm-ytcrop', JSON.stringify(ytBox)); } catch (e) {} ytApplyCrop(); });
+})();
+/* controles propios (el reproductor va sin su barra para que no salga en la grabación) */
+const fmtT = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x/60) + ':' + String(x % 60).padStart(2, '0'); };
+let ytSeeking = false;
+$('#ytPlay').addEventListener('click', () => { if (!ytP || !ytReady) return; try { ytP.getPlayerState() === 1 ? ytP.pauseVideo() : ytP.playVideo(); } catch (e) {} });
+$('#ytSeek').addEventListener('input', () => { ytSeeking = true; if (!ytP || !ytReady) return; try { const d = ytP.getDuration() || 0; $('#ytTime').textContent = fmtT(+$('#ytSeek').value/1000*d) + ' / ' + fmtT(d); } catch (e) {} });
+$('#ytSeek').addEventListener('change', () => { ytSeeking = false; if (!ytP || !ytReady) return; try { ytP.seekTo(+$('#ytSeek').value/1000*(ytP.getDuration() || 0), true); } catch (e) {} });
+setInterval(() => { if ($('#ytWin').hidden || !ytP || !ytReady || ytSeeking) return; try { const d = ytP.getDuration() || 0, c = ytP.getCurrentTime() || 0; $('#ytSeek').value = d ? Math.round(c/d*1000) : 0; $('#ytTime').textContent = fmtT(c) + ' / ' + fmtT(d); $('#ytPlay').textContent = ytP.getPlayerState() === 1 ? '❚❚' : '▶'; } catch (e) {} }, 250);
+/* créditos: cada clip que llega de YouTube queda anotado con título, autor, link y los tramos usados; los de otra pestaña quedan para completar */
+function credLog(o){
+  const L = extra.cred; let c = o.id ? L.find(x => x.id === o.id) : null;
+  if (!c){ c = {id:o.id || '', title:o.title || '', author:o.author || '', url:o.url || '', src:o.src || 'yt', t:[], pads:[], at:Date.now()}; L.push(c); }
+  if (o.title && !c.title) c.title = o.title; if (o.author && !c.author) c.author = o.author;
+  if (o.t) c.t.push(o.t); if (o.pad && !c.pads.includes(o.pad)) c.pads.push(o.pad);
+  save(); if (!$('#credWin').hidden) credPaint();
+}
+function credText(){
+  const name = ($('#projName').value || '').trim(), L = extra.cred.filter(c => c.title || c.url || c.author);
+  if (!L.length) return '';
+  const lines = L.map(c => {
+    const tt = c.t.length ? ' (' + c.t.slice(0, 6).map(x => fmtT(x[0]) + '–' + fmtT(x[1])).join(', ') + (c.t.length > 6 ? '…' : '') + ')' : '';
+    return '• ' + (c.title ? '“' + c.title + '”' : 'Video') + (c.author ? ' de ' + c.author : '') + (c.url ? ' — ' + c.url : '') + tt;
+  });
+  return 'Clips de video usados' + (name ? ' en «' + name + '»' : '') + ':\n' + lines.join('\n') + '\nHecho con MonkeyMilk.';
+}
+function credPaint(){
+  const el = $('#credList'); el.textContent = '';
+  const L = extra.cred;
+  credCountPaint();
+  L.forEach((c, k) => {
+    const d = document.createElement('div'); d.className = 'critem';
+    const mk = (cls, ph, key) => { const i = document.createElement('input'); i.type = 'text'; i.placeholder = ph; i.value = c[key]; if (cls) i.className = cls; i.addEventListener('keydown', e => e.stopPropagation()); i.addEventListener('keyup', e => e.stopPropagation()); i.addEventListener('change', () => { c[key] = i.value.trim().slice(0, 300); if (key === 'url' && !c.id) c.id = ytId(c.url) || ''; save(); credCountPaint(); $('#credText').value = credText(); }); return i; };
+    const del = document.createElement('button'); del.className = 'btn sm'; del.textContent = 'Quitar'; del.addEventListener('click', () => { pushUndo(); L.splice(k, 1); save(); credPaint(); });
+    const sm = document.createElement('small'); sm.textContent = (c.src === 'tab' ? 'Grabado de otra pestaña' : 'Grabado con YouTube aquí') + (c.t.length ? ' · ' + c.t.length + (c.t.length === 1 ? ' tramo' : ' tramos') : '') + (c.pads.length ? ' · ' + c.pads.slice(0, 4).join(', ') : '');
+    d.append(mk('', 'Título del video', 'title'), mk('', 'Autor o canal', 'author'), del, mk('u', 'Link del video', 'url'), sm);
+    el.appendChild(d);
+  });
+  $('#credText').value = credText();
+}
+function credCountPaint(){ const L = extra.cred;
+  $('#credCount').textContent = L.length ? L.length + (L.length === 1 ? ' video' : ' videos') + (L.some(c => !c.title && !c.url) ? ' · completa los que faltan' : '') : 'Aún no hay clips de YouTube en este proyecto';
+}
+function credOpen(){ credPaint(); $('#credWin').hidden = false; }
+$('#credBtn').addEventListener('click', credOpen); $('#ytCredBtn').addEventListener('click', credOpen);
+$('#credClose').addEventListener('click', () => { $('#credWin').hidden = true; });
+$('#credAdd').addEventListener('click', () => { extra.cred.push({id:'', title:'', author:'', url:'', src:'tab', t:[], pads:[], at:Date.now()}); save(); credPaint(); const ins = $('#credList').querySelectorAll('input'); if (ins.length) ins[ins.length - 1].focus(); });
+$('#credCopy').addEventListener('click', async () => {
+  const t = credText(); if (!t){ toast('Todavía no hay créditos para copiar.'); return; }
+  $('#credText').value = t;
+  try { await navigator.clipboard.writeText(t); toast('Créditos copiados.'); } catch (e) { const a = $('#credText'); a.focus(); a.select(); toast('Selecciona el texto de abajo y cópialo.'); }
+});
 let ytMute = null;
 function ytBegin(){ try { ytP.playVideo(); } catch (e) {} if (mgain && ytMute === null){ ytMute = mgain.gain.value; mgain.gain.setTargetAtTime(0, ctx.currentTime, 0.01); } }
 function ytEnd(){ try { ytP && ytP.pauseVideo(); } catch (e) {} if (mgain && ytMute !== null){ mgain.gain.setTargetAtTime(ytMute, ctx.currentTime, 0.02); ytMute = null; } ytPaint(); }
@@ -3882,7 +3968,7 @@ function recStop(){
   if (recorder.state === 'inactive'){ clearTimeout(recorder._wait); recorder = null; recPad = -1; recLatch = false; ytEnd(); for (let i = 0; i < N; i++) paintPad(i); return; }
   recorder.stop();
 }
-let recLatch = false;
+let recLatch = false, capSess = 0;
 function holdStart(i, force){
   if ((!armed && !force) || !capStream || recorder || !window.MediaRecorder) return false;
   const type = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
@@ -3894,11 +3980,15 @@ function holdStart(i, force){
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const dur = (performance.now() - recT0)/1000;
+    let cred = null;
+    if (ytCap && ytP){ try { const vd = ytP.getVideoData() || {}, t1 = ytP.getCurrentTime() || 0; cred = {id:vd.video_id || '', title:vd.title || '', author:vd.author || '', url:vd.video_id ? 'https://youtu.be/' + vd.video_id : '', src:'yt', t:[Math.max(0, t1 - dur), t1], pad:'pad ' + (i + 1) + ' en ' + LET[pat]}; } catch (e) {} }
+    else cred = {id:'tab' + capSess, src:'tab', pad:'pad ' + (i + 1) + ' en ' + LET[pat]};
     recorder = null; recPad = -1; recCv = null; recLatch = false; paintPad(i); if (ytCap) ytEnd();
     if (dur < 0.15 || !chunks.length){ toast('Muy corto. Graba al menos un instante.'); return; }
     Promise.resolve(loadFile(i, new File([new Blob(chunks, {type:'video/webm'})], 'Sample ' + (i + 1) + '.webm', {type:'video/webm'}), dur)).then(() => {
       const p = pads[i]; if (p.kind !== 'video') return;
       p.crop = cr; keepCrop(p.file, cr); paintPad(i);
+      if (cred) credLog(cred);
       if (!p.video.videoWidth) toast('Esta grabación salió sin imagen, solo con sonido. Revisa que elegiste la pestaña del video y vuelve a grabar.');
     });
   };
