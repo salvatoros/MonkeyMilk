@@ -42,6 +42,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @media(max-width:919px){.stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}}
 .stage canvas{display:block;width:100%;height:100%}
 .stage:fullscreen{border:0;border-radius:0}
+#chordPre,#bassSel{width:150px}
 .cutamt{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap;height:30px}.cutamt input{width:86px}
 .hint{position:absolute;inset:0;display:grid;place-items:end center;padding-bottom:12px;color:var(--dim);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
 .stagebar{position:absolute;top:8px;right:8px;display:flex;gap:6px;opacity:.85}
@@ -664,6 +665,8 @@ body.djon{padding-bottom:196px}
       <label class="lab">Nota base <select id="rollRoot" aria-label="Nota base del pad"></select></label>
       <select id="bassSel" aria-label="Líneas de bajo listas"><option value="">Líneas listas…</option></select>
       <button class="btn" id="bassRnd">Al azar</button>
+      <select id="chordPre" aria-label="Acordes listos"><option value="">Acordes listos…</option></select>
+      <button class="btn" id="chordRnd" title="Escribe una progresión de acordes al azar con un ritmo de acompañamiento">Acordes al azar</button>
     </span>
     <button class="btn on" id="snapBtn">Ajustar a la rejilla</button>
     <label class="lab">Acorde <select id="chordSel" aria-label="Acorde de la nota elegida"></select></label>
@@ -2720,6 +2723,57 @@ $('#bassSel').addEventListener('change', e => {
   writeBass(out);
 });
 /* al azar: un motivo de un compás sobre pentatónica menor, repetido con una variación al final */
+/* acordes: progresiones conocidas (tono relativo a la nota base del pad y tipo de acorde de CHORDS) y ritmos de acompañamiento de un compás.
+   Los 4 acordes se reparten en el largo del patrón: uno por compás con 4 compases, dos por compás con 2, uno por tiempo con 1 */
+const PROGS = [
+  ['Pop · I V vi IV', [[0,1],[-5,1],[-3,2],[5,1]], 'neg'],
+  ['Emotiva · vi IV I V', [[-3,2],[5,1],[0,1],[-5,1]], 'lar'],
+  ['Reggaetón · i VI III VII', [[0,2],[-4,1],[3,1],[-2,1]], 'dem'],
+  ['Andaluza · i VII VI V', [[0,2],[-2,1],[-4,1],[-5,3]], 'cha'],
+  ['Bachata · I IV V IV', [[0,1],[5,1],[-5,3],[5,1]], 'cor'],
+  ['Montuno · I IV V IV', [[0,1],[5,1],[-5,3],[5,1]], 'mon'],
+  ['Cumbia · i iv V i', [[0,2],[5,2],[-5,3],[0,2]], 'ska'],
+  ['Reggae · I IV', [[0,1],[5,1],[0,1],[5,1]], 'ska'],
+  ['Jazz · ii V I', [[2,4],[-5,3],[0,5],[0,5]], 'bos'],
+  ['Lo-fi · IV iii ii I', [[5,5],[4,4],[2,4],[0,5]], 'cha'],
+  ['Oscura · i iv i V', [[0,2],[5,2],[0,2],[-5,3]], 'lar'],
+  ['Trance · vi IV V iii', [[-3,2],[5,1],[-5,1],[4,2]], 'hou'],
+  ['House · i VII VI VII', [[0,4],[-2,1],[-4,5],[-2,1]], 'hou'],
+  ['Flotante · sus', [[0,6],[5,6],[-3,4],[-5,6]], 'lar'],
+  ['Bossa · Imaj7 ii7 iii7 IVmaj7', [[0,5],[2,4],[4,4],[5,5]], 'bos'],
+  ['Blues · I7 IV7 I7 V7', [[0,3],[5,3],[0,3],[-5,3]], 'cha']
+];
+const COMP = {
+  lar:['Largos', [[0,16]]], neg:['Negras', [[0,3],[4,3],[8,3],[12,3]]], cor:['Corcheas', [[0,1],[2,1],[4,1],[6,1],[8,1],[10,1],[12,1],[14,1]]],
+  ska:['Contratiempo', [[2,1],[6,1],[10,1],[14,1]]], dem:['Dembow', [[0,3],[3,3],[6,2],[8,3],[11,3],[14,2]]], hou:['Stabs house', [[3,1],[6,1],[10,2],[14,1]]],
+  cha:['Charleston', [[0,3],[6,8]]], mon:['Montuno', [[0,1],[3,1],[6,1],[8,2],[11,1],[14,2]]], bos:['Bossa', [[0,3],[3,3],[6,2],[10,3],[13,3]]]
+};
+PROGS.forEach((g, k) => { const o = document.createElement('option'); o.value = k; o.textContent = g[0]; $('#chordPre').appendChild(o); });
+function writeChords(prog, rhy, tag){
+  const p = pads[sel];
+  if (!p.kind){ toast('Este pad está vacío. Carga un sinte o un instrumento primero.'); return; }
+  const T = total(), seg = T/4, R = patterns[pat][sel], L = LR(sel), O = OR(sel), S = SR(sel), C = CR(sel), Q = RR(sel);
+  pushUndo(); R.fill(0); L.fill(0); O.fill(0); S.fill(0); C.fill(0); Q.fill(0);
+  prog.forEach((ch, c) => {
+    const at = c*seg;
+    rhy.forEach(h => { if (h[0] >= seg) return; const q = at + h[0], len = Math.max(1, Math.min(h[1], seg - h[0])); R[q] = h[0] % GRP === 0 ? 1 : 0.8; L[q] = len; S[q] = ch[0]; C[q] = ch[1]; });
+  });
+  rollSel = null; rollMulti = []; paintSteps(); if (!$('#rack').hidden) drawRoll(); save();
+  toast(tag + (p.arp ? '. Ojo: este pad tiene arpegio y los acordes no suenan juntos; quítalo en Tocar.' : '. Pulsa Play para oírlos.'));
+}
+$('#chordPre').addEventListener('change', e => {
+  if (e.target.value === '') return; const g = PROGS[+e.target.value];
+  writeChords(g[1], COMP[g[2]][1], g[0].split(' · ')[0] + ' con ritmo ' + COMP[g[2]][0].toLowerCase());
+});
+$('#chordRnd').addEventListener('click', () => {
+  const g = PROGS[Math.floor(Math.random()*PROGS.length)], ks = Object.keys(COMP);
+  /* el ritmo propio de la progresión sale la mitad de las veces; si no, uno al azar */
+  const ck = Math.random() < 0.5 ? g[2] : ks[Math.floor(Math.random()*ks.length)];
+  /* a veces el acorde de dominante pasa a séptima y los mayores a mayor 7 para variar el color */
+  const prog = g[1].map(c => [c[0], c[0] === -5 && c[1] === 1 && Math.random() < 0.4 ? 3 : c[1] === 1 && Math.random() < 0.15 ? 5 : c[1]]);
+  $('#chordPre').value = '';
+  writeChords(prog, COMP[ck][1], 'Acordes al azar: ' + g[0].split(' · ')[0].toLowerCase() + ' (' + g[0].split(' · ')[1] + ') con ritmo ' + COMP[ck][0].toLowerCase());
+});
 $('#bassRnd').addEventListener('click', () => {
   const sc = [0, 0, 0, 3, 5, 7, 10, 12, -2, -5], pick = () => sc[Math.floor(Math.random()*sc.length)], bar = () => {
     const m = [];
@@ -4134,6 +4188,7 @@ function padMenu(i, x, y){
   const hr = () => m.appendChild(document.createElement('hr'));
   const h = document.createElement('h3'); h.textContent = pname(i) + (has ? ' · ' + p.name : ' · vacío'); m.appendChild(h);
   add('Abrir sus notas en el secuenciador', () => { openRack(); if (!rollPiano){ rollPiano = true; } rollSel = null; rollMulti = []; paintRack(); }, {off:!has});
+  add('Acordes al azar', () => { if (pads[i].kind) $('#chordRnd').click(); }, {off:!has});
   add('Línea al azar', () => { $('#bassRnd').click(); if (pads[i].kind) toast('Línea al azar escrita en ' + pname(i).toLowerCase() + '. Pulsa Play para oírla.'); }, {off:!has});
   let open = false; const subs = [];
   add('Líneas listas', b => {
