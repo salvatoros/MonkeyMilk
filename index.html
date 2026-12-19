@@ -3403,34 +3403,48 @@ $('#slInside').addEventListener('click', () => {
   $('#slicer').hidden = true; paintPad(sl.pad); paintPanel();
   toast(m.length + ' cortes guardados dentro del pad ' + (sl.pad + 1) + '. Tócalo para entrar.');
 });
-/* cortes al azar: una línea que salta de un corte a otro del mismo pad, todos en su tono original.
-   Un motivo de un compás que se repite, con la segunda mitad cambiada en el último compás */
+/* cortes al azar: una frase hecha con pocos cortes del mismo pad, todos en su tono original.
+   Se eligen 3 a 5 cortes (un tramo seguido del sample más uno o dos lejanos), se reparten sobre un ritmo sincopado conocido
+   y los compases siguen la forma A A B A; cada nota dura hasta la siguiente para que el video no quede en negro, y la frase cierra con un redoble */
+const CUT_RHY = [[0,3,6,8,11,14], [0,3,6,10,12], [0,2,4,6,8,10,12,14], [0,4,7,8,12,15], [0,3,4,6,8,11,12,14], [0,6,8,10,14], [0,2,3,6,8,10,11,14], [0,4,8,10,12,14], [0,3,6,8,10,13], [0,2,6,8,11,12,14]];
 function cutsRandom(i){
   const p = pads[i], n = p.subs ? p.subs.length : 0;
   if (n < 2){ toast('Este pad no tiene cortes. Usa "Cortar en pads" primero.'); return; }
-  const bar = () => {
-    const m = []; let prev = -1, rep = 0;
-    for (let st = 0; st < SL; st++){
-      const pr = st === 0 ? 1 : st % GRP === 0 ? 0.6 : st % 2 === 0 ? 0.42 : 0.14;
-      if (Math.random() >= pr) continue;
-      let k = st === 0 && Math.random() < 0.6 ? 0 : Math.floor(Math.random()*n);
-      if (k === prev && ++rep > 1){ k = (k + 1 + Math.floor(Math.random()*(n - 1))) % n; }
-      if (k !== prev) rep = 0; prev = k;
-      m.push([st, k, 1 + Math.floor(Math.random()*3), Math.random() < 0.28 ? 0.6 : 1, Math.random() < 0.1 ? 2 : 0]);
-    }
-    m.forEach((x, j) => { const nx = j + 1 < m.length ? m[j + 1][0] : SL; x[2] = Math.min(x[2], nx - x[0]); });
+  const rnd = m => Math.floor(Math.random()*m), one = a => a[rnd(a.length)];
+  /* vocabulario: un tramo seguido y uno o dos cortes lejanos */
+  const runLen = Math.min(n, 2 + rnd(2)), a0 = rnd(Math.max(1, n - runLen + 1)), run = Array.from({length: runLen}, (_, j) => a0 + j);
+  const far = []; for (let t = 0; t < 12 && far.length < Math.min(2, n - runLen); t++){ const c = rnd(n); if (!run.includes(c) && !far.includes(c)) far.push(c); }
+  const steps = t => (SL === 16 ? t : Array.from(new Set(t.map(x => Math.round(x*SL/16)))).filter(x => x < SL));
+  const phrase = (tpl, shift) => {
+    const st = steps(tpl), m = []; let ri = 0, cur = run[0];
+    st.forEach((x, j) => {
+      if (j > 0){ const r = Math.random(); if (r < 0.5){ ri = (ri + 1) % run.length; cur = run[ri]; } else if (r < 0.72 && far.length){ cur = one(far); } else if (r < 0.86){ ri = 0; cur = run[0]; } }
+      const k = (cur + (shift || 0)) % n;
+      m.push([x, k, 1, x % GRP === 0 ? 1 : 0.75, 0]);
+    });
+    m.forEach((x, j) => { x[2] = Math.max(1, Math.min(8, (j + 1 < m.length ? m[j + 1][0] : SL) - x[0])); });
     return m;
   };
-  const motif = bar(), out = [];
-  for (let b = 0; b < plen[pat]; b++){
-    const last = plen[pat] > 1 && b === plen[pat] - 1, src = last ? motif.filter(x => x[0] < SL/2).concat(bar().filter(x => x[0] >= SL/2)) : motif;
+  const tA = one(CUT_RHY); let tB = one(CUT_RHY); if (tB === tA) tB = CUT_RHY[(CUT_RHY.indexOf(tA) + 3) % CUT_RHY.length];
+  const A = phrase(tA, 0), B = phrase(tB, 0), bars = plen[pat], out = [];
+  const half = (x, h) => x.filter(q => h ? q[0] >= SL/2 : q[0] < SL/2);
+  for (let b = 0; b < bars; b++){
+    let src = A;
+    if (bars === 1) src = half(A, 0).concat(half(B, 1));
+    else if (bars === 2) src = b === 0 ? A : half(A, 0).concat(half(B, 1));
+    else if (b % 4 === 2) src = B;
+    else if (b % 4 === 3) src = half(A, 0).concat(half(B, 1));
     src.forEach(x => out.push([b*SL + x[0], x[1], x[2], x[3], x[4]]));
   }
+  out.sort((x, y) => x[0] - y[0]);
+  out.forEach((x, j) => { const nx = j + 1 < out.length ? out[j + 1][0] : total(); x[2] = Math.max(1, Math.min(8, nx - x[0])); });
+  /* cierre: la última nota se vuelve redoble */
+  const lastN = out[out.length - 1]; if (lastN){ lastN[2] = Math.max(2, Math.min(4, total() - lastN[0])); lastN[4] = lastN[2] >= 4 ? 4 : lastN[2] >= 3 ? 3 : 2; }
   pushUndo();
   const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), C = CR(i), Q = RR(i); R.fill(0); L.fill(0); O.fill(0); S.fill(0); C.fill(0); Q.fill(0);
   out.forEach(x => { if (x[0] < total()){ R[x[0]] = 2*(x[1] + 1) + x[3]; L[x[0]] = x[2]; Q[x[0]] = x[4]; } });
   rollSel = null; rollMulti = []; paintSteps(); if (typeof drawRoll === 'function' && !$('#rack').hidden) drawRoll(); save();
-  toast('Línea al azar con ' + new Set(out.map(x => x[1])).size + ' de los ' + n + ' cortes de ' + pname(i).toLowerCase() + ', en el patrón ' + LET[pat] + '. Pulsa otra vez para otra.');
+  toast('Frase al azar con ' + new Set(out.map(x => x[1])).size + ' cortes de ' + pname(i).toLowerCase() + ' en el patrón ' + LET[pat] + '. Pulsa otra vez para otra.');
 }
 $('#cutsRnd').addEventListener('click', () => cutsRandom(sel));
 $('#subsOff').addEventListener('click', () => { pushUndo(); pads[sel].subs = null; if (bank === sel) closeBank(); paintPad(sel); paintPanel(); });
