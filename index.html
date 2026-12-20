@@ -3559,7 +3559,7 @@ $('#cutsRnd').addEventListener('click', () => cutsRandom(sel));
 /* ===== separar stems con IA (HT-Demucs v4 en ONNX, licencia MIT), todo dentro del navegador =====
    El modelo (unos 166 MB) se baja una sola vez y queda guardado; cada tramo de 7,8 s se procesa con 1/4 de solape */
 const SEP = {
-  ort: window.MM_ORT || 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/',
+  ort: window.MM_ORT || 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/',
   model: window.MM_SEP_MODEL || 'https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx',
   names: ['Batería', 'Bajo', 'Otros', 'Voz'], maxSec: 40
 };
@@ -3585,8 +3585,10 @@ onmessage = async ev => {
       const buf = await getModel(d.model, post);
       post({t:'stage', m:'Preparando el modelo…'});
       const eps = d.gpu ? ['webgpu', 'wasm'] : ['wasm'];
-      try { sess = await O.InferenceSession.create(buf, {executionProviders:eps, graphOptimizationLevel:'all'}); }
-      catch (e) { if (!d.gpu) throw e; sess = await O.InferenceSession.create(buf, {executionProviders:['wasm']}); }
+      /* sin optimizar el grafo y sin reservar memoria de más: con eso el modelo carga en el límite de memoria del navegador */
+      const so = {graphOptimizationLevel:'disabled', enableMemPattern:false, enableCpuMemArena:false};
+      try { sess = await O.InferenceSession.create(buf, Object.assign({executionProviders:eps}, so)); }
+      catch (e) { if (!d.gpu) throw e; sess = await O.InferenceSession.create(buf, Object.assign({executionProviders:['wasm']}, so)); }
       post({t:'ep', m:eps.join(',')});
     }
     const N = 343980, OV = Math.floor(N/4), ST = N - OV, L = d.L, R = d.R, len = L.length;
@@ -3643,11 +3645,11 @@ async function sepRun(i){
         if (m.t === 'stage') sepUi(m.m, null);
         else if (m.t === 'ep') window.__sepEp = m.m;
         else if (m.t === 'dl') sepUi('Bajando el modelo de IA: ' + Math.round(m.got/1e6) + (m.total ? ' de ' + Math.round(m.total/1e6) : '') + ' MB (solo la primera vez)', m.total ? 0.6*m.got/m.total : null);
-        else if (m.t === 'run') sepUi('Separando con IA: tramo ' + (m.c + 1) + ' de ' + m.n + (m.c ? ' · faltan unos ' + Math.max(1, Math.round((performance.now() - t0)/1000/m.c*(m.n - m.c))) + ' s' : ' · puede tardar un par de minutos'), 0.6 + 0.4*m.c/m.n);
+        else if (m.t === 'run') sepUi('Separando con IA: tramo ' + (m.c + 1) + ' de ' + m.n + (m.c ? ' · faltan unos ' + Math.max(1, Math.round((performance.now() - t0)/1000/m.c*(m.n - m.c))) + ' s' : ' · unos 20 s por cada 8 s de audio'), 0.6 + 0.4*m.c/m.n);
         else if (m.t === 'done') res(m.out); else if (m.t === 'err') rej(new Error(m.m)); };
       sepW.onerror = e => rej(new Error(e.message || 'el proceso de IA falló'));
       const L = mix.getChannelData(0).slice(), R = mix.getChannelData(1).slice();
-      sepW.postMessage({t:'run', ort:SEP.ort, model:SEP.model, gpu:!!navigator.gpu && !window.MM_SEP_NOGPU, L, R}, [L.buffer, R.buffer]);
+      sepW.postMessage({t:'run', ort:SEP.ort, model:SEP.model, gpu:!!window.MM_SEP_GPU, L, R}, [L.buffer, R.buffer]);
     });
     sepUi('Poniendo los stems en pads…', 1);
     const base = (p.name || 'Clip').slice(0, 24), made = [];
