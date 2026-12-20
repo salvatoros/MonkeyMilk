@@ -1036,10 +1036,48 @@ function revBuf(b){
   }
   return r;
 }
+/* estirar el tiempo sin cambiar el tono (WSOLA): se corta el sonido en ventanas de 40 ms y se vuelven a pegar más juntas o más separadas,
+   buscando en cada pegue el punto donde la onda encaja mejor para que no se oigan saltos */
+function wsola(chs, sr, speed){
+  const len = chs[0].length, N = Math.round(sr*0.04) & ~1, H = N/2, Ha = H*speed, tol = Math.round(sr*0.012);
+  const outLen = Math.max(N, Math.ceil(len/speed)), out = chs.map(() => new Float32Array(outLen + N)), win = new Float32Array(N);
+  for (let j = 0; j < N; j++) win[j] = 0.5 - 0.5*Math.cos(2*Math.PI*j/N);
+  const mono = new Float32Array(len); chs.forEach(c => { for (let j = 0; j < len; j++) mono[j] += c[j]/chs.length; });
+  let prev = 0;
+  for (let m = 0, so = 0; so < outLen; m++, so += H){
+    const nom = Math.round(m*Ha), nat = prev + H;
+    let best = Math.min(Math.max(0, nom), Math.max(0, len - N));
+    if (m > 0 && nat + H <= len){
+      let bs = -Infinity;
+      const corr = d => { const a = nom + d; if (a < 0 || a + H > len) return -Infinity; let c = 0; for (let j = 0; j < H; j += 4) c += mono[a + j]*mono[nat + j]; return c; };
+      for (let d = -tol; d <= tol; d += 4){ const c = corr(d); if (c > bs){ bs = c; best = nom + d; } }
+      for (let d = best - nom - 3; d <= best - nom + 3; d++){ const c = corr(d); if (c > bs){ bs = c; best = nom + d; } }
+    }
+    best = Math.max(0, Math.min(best, len - 1)); prev = best;
+    for (let k = 0; k < chs.length; k++){ const c = chs[k], o = out[k]; for (let j = 0; j < N && best + j < len; j++) o[so + j] += c[best + j]*win[j]; }
+  }
+  return out.map(o => o.subarray(0, outLen));
+}
+const stretchCache = new WeakMap();
+function stretchBuf(b, speed){
+  speed = Math.round(speed*100)/100; if (Math.abs(speed - 1) < 0.01) return b;
+  let m = stretchCache.get(b); if (!m){ m = new Map(); stretchCache.set(b, m); }
+  let r = m.get(speed);
+  if (!r){
+    const chs = []; for (let k = 0; k < b.numberOfChannels; k++) chs.push(b.getChannelData(k));
+    const out = wsola(chs, b.sampleRate, speed);
+    r = ctx.createBuffer(b.numberOfChannels, out[0].length, b.sampleRate); out.forEach((o, k) => r.copyToChannel(o, k));
+    if (m.size > 6) m.delete(m.keys().next().value);
+    m.set(speed, r);
+  }
+  return r;
+}
 function playBuf(p, t, vel, semi, len){
-  const s = ctx.createBufferSource(), gg = ctx.createGain(), buf = p.rev ? revBuf(p.buffer) : p.buffer, dur = buf.duration;
+  /* ajustado al tempo: el sample se estira hasta el tempo del proyecto y el tono queda igual */
+  const tr = tempoRate(p), src0 = p.rev ? revBuf(p.buffer) : p.buffer;
+  const s = ctx.createBufferSource(), gg = ctx.createGain(), buf = tr !== 1 ? stretchBuf(src0, tr) : src0, dur = buf.duration;
   const a = (p.rev ? 1 - p.end : p.start)*dur, b = Math.max(a + 0.02, (p.rev ? 1 - p.start : p.end)*dur), lv = p.vol*(0.3 + 0.7*vel);
-  s.buffer = buf; s.playbackRate.value = Math.pow(2, ((p.pitch || 0) + semi)/12)*tempoRate(p);
+  s.buffer = buf; s.playbackRate.value = Math.pow(2, ((p.pitch || 0) + semi)/12);
   gg.gain.setValueAtTime(lv, t);
   const af = p.afx || {}; let node = s;
   if (af.filter > 0){ const bf = ctx.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.value = 18000*Math.pow(0.01, af.filter); bf.Q.value = 4; node.connect(bf); node = bf; }
@@ -1990,11 +2028,11 @@ const NOTE_ES = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','
 function paintClipInfo(){
   const p = pads[sel], has = !!p.kind && !p.demo && !p.live;
   $('#padBpm').value = p.cbpm || ''; $('#padBpm').disabled = !has; $('#sync').disabled = !has || !p.cbpm; $('#sync').classList.toggle('on', !!p.sync && has);
-  $('#clipInfo').textContent = !has ? (p.live ? 'cámara en vivo' : '') : (p.sync && p.cbpm ? 'va a ×' + tempoRate(p).toFixed(2) + (p.kind === 'video' ? ', mismo tono' : ', cambia el tono') : '') + (p.kind === 'audio' && p.nt ? (p.sync ? ' · ' : '') + 'nota detectada: ' + NOTE_ES[p.root || 0] : '');
+  $('#clipInfo').textContent = !has ? (p.live ? 'cámara en vivo' : '') : (p.sync && p.cbpm ? 'va a ×' + tempoRate(p).toFixed(2) + ', mismo tono' : '') + (p.kind === 'audio' && p.nt ? (p.sync ? ' · ' : '') + 'nota detectada: ' + NOTE_ES[p.root || 0] : '');
   $('#camBtn').classList.toggle('on', !!p.live);
 }
 $('#padBpm').addEventListener('change', e => { const p = pads[sel], v = +e.target.value; p.cbpm = v >= 40 && v <= 240 ? v : 0; paintClipInfo(); });
-$('#sync').addEventListener('click', () => { const p = pads[sel]; pushUndo(); p.sync = !p.sync; paintClipInfo(); });
+$('#sync').addEventListener('click', () => { const p = pads[sel]; pushUndo(); p.sync = !p.sync; paintClipInfo(); if (p.sync && p.buffer && tempoRate(p) !== 1){ const t0 = performance.now(); stretchBuf(p.buffer, tempoRate(p)); if (performance.now() - t0 > 400) toast('Listo: estirado al tempo sin cambiar el tono.'); } });
 $('#camBtn').addEventListener('click', () => held(() => loadCamera(sel)));
 /* presets de efectos del pad: unos de fábrica y los que guardes, comunes a todos los proyectos */
 const FXPRE = {
@@ -4742,6 +4780,7 @@ window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[
 window.golpeDebug.crop = (i, c) => { pads[i].crop = c; keepCrop(pads[i].file, c); paintPad(i); };
 window.golpeDebug.extra = () => JSON.stringify(extra); window.golpeDebug.peak = () => mPeak; window.golpeDebug.duck = () => duckBus ? duckBus.gain.value : -1;
 window.golpeDebug.pad = i => { const p = pads[i]; return JSON.stringify({kind:p.kind, name:p.name, drive:p.drive, crop:p.crop || null, cbpm:p.cbpm, sync:p.sync, root:p.root, live:p.live, afx:p.afx, vfx:p.vfx, look:p.look, rate:p.video ? +p.video.playbackRate.toFixed(3) : null, pp:p.video ? p.video.preservesPitch : null}); };
+window.golpeDebug.stretch = (sec, f, speed) => { initAudio(); const sr = 44100, b = ctx.createBuffer(1, sr*sec, sr), d = b.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = Math.sin(2*Math.PI*f*j/sr)*0.5; const t0 = performance.now(), r = stretchBuf(b, speed), ms = performance.now() - t0, x = r.getChannelData(0); let zc = 0; for (let j = 1000; j < x.length - 1000; j++) if (x[j - 1] < 0 && x[j] >= 0) zc++; return {dur:+r.duration.toFixed(3), hz:+(zc/((x.length - 2000)/sr)).toFixed(1), ms:Math.round(ms)}; };
 window.golpeDebug.owns = () => over.map(o => Object.keys(o).join(',')).join('|'); window.golpeDebug.pst = i => JSON.stringify({pitch:pads[i].pitch, arp:pads[i].arp, pan:pads[i].pan, afx:pads[i].afx});
 window.golpeDebug.lane = (i, k) => { const a = autos[pat][i + ':' + k]; return a ? a.slice(0, 16).map(v => v == null ? '·' : v).join(' ') : '(vacía)'; };
 window.golpeDebug.hidFake = () => { hidLast = ''; hidDev = {opened:true, sendReport:(id, b) => { window.__hid = [id, Array.from(b)]; return Promise.resolve(); }, close:() => Promise.resolve()}; };
