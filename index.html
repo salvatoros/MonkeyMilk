@@ -42,7 +42,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @media(max-width:919px){.stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}}
 .stage canvas{display:block;width:100%;height:100%}
 .stage:fullscreen{border:0;border-radius:0}
-#chordPre,#bassSel{width:150px}
+#chordPre,#bassSel,#sugSel{width:150px}
 .ytwin{position:fixed;z-index:60;left:24px;top:110px;width:500px;max-width:calc(100vw - 32px);background:var(--panel,#17161a);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
 .ythead{display:flex;gap:6px;align-items:center;padding:6px;cursor:grab;background:var(--bg);border-bottom:1px solid var(--line)}
 .ythead input{flex:1;min-width:0;height:28px}.ythead .btn{white-space:nowrap;flex:none}
@@ -698,6 +698,7 @@ body.djon{padding-bottom:196px}
       <label class="lab">Nota base <select id="rollRoot" aria-label="Nota base del pad"></select></label>
       <select id="bassSel" aria-label="Líneas de bajo listas"><option value="">Líneas listas…</option></select>
       <button class="btn" id="bassRnd">Al azar</button>
+      <select id="sugSel" aria-label="Sugerir algo que pegue con el patrón"><option value="">Sugerir que pegue…</option><option value="mel">Melodía</option><option value="chords">Acordes</option><option value="bass">Bajo</option></select>
       <select id="chordPre" aria-label="Acordes listos"><option value="">Acordes listos…</option></select>
       <button class="btn" id="chordRnd" title="Escribe una progresión de acordes al azar con un ritmo de acompañamiento">Acordes al azar</button>
     </span>
@@ -2802,6 +2803,106 @@ function writeChords(prog, rhy, tag){
   rollSel = null; rollMulti = []; paintSteps(); if (!$('#rack').hidden) drawRoll(); save();
   toast(tag + (p.arp ? '. Ojo: este pad tiene arpegio y los acordes no suenan juntos; quítalo en Tocar.' : '. Pulsa Play para oírlos.'));
 }
+/* ===== sugerir lo que pega: lee las notas de los otros pads del patrón, saca la tonalidad y los acordes de cada tramo
+   y escribe en el pad elegido una melodía, acordes o un bajo que encajan. Si el patrón no tiene notas todavía, usa la nota base del pad */
+const KS_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], KS_MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+const SCALE_MAJ = [0, 2, 4, 5, 7, 9, 11], SCALE_MIN = [0, 2, 3, 5, 7, 8, 10];
+function harmony(skip){
+  const T = total(), SEG = 4, seg = T/SEG, H = new Array(12).fill(0), segH = Array.from({length:SEG}, () => new Array(12).fill(0)), bassH = Array.from({length:SEG}, () => new Array(12).fill(0));
+  let used = 0, first = null;
+  for (let i = 0; i < NPAD; i++){
+    const p = pads[i]; if (i === skip || !p.kind || p.mute) continue;
+    const R = patterns[pat][i], S = SR(i), C = CR(i), L = LR(i);
+    const pitched = p.syn || p.nt || S.some((x, q) => R[q] && x) || C.some((x, q) => R[q] && x);
+    if (!pitched) continue;
+    const bass = /sub|saw|acid/.test(p.syn || '') || /baj/i.test(p.name || '');
+    for (let q = 0; q < T; q++){
+      if (!R[q]) continue;
+      const pc0 = ((((p.root || 0) + (p.pitch || 0) + (S[q] || 0)) % 12) + 12) % 12, w = (L[q] || 1)*(R[q] > 1 ? 1 : R[q] || 1), sg = Math.min(SEG - 1, Math.floor(q/seg));
+      (CHORDS[C[q] || 0] || CHORDS[0])[1].forEach((iv, k) => { const pc = (pc0 + iv) % 12, ww = k ? w*0.7 : w; H[pc] += ww; segH[sg][pc] += ww; });
+      if (bass) bassH[sg][pc0] += w;
+      /* la primera nota del patrón (la del bajo si empata) suele ser la tónica */
+      if (!first || q < first.q || (q === first.q && bass && !first.bass)) first = {q, pc:pc0, bass};
+      used++;
+    }
+  }
+  /* tonalidad por perfiles de Krumhansl */
+  let best = null;
+  const corr = (a, b) => { const ma = a.reduce((x, y) => x + y, 0)/12, mb = b.reduce((x, y) => x + y, 0)/12; let n = 0, da = 0, db = 0; for (let k = 0; k < 12; k++){ n += (a[k] - ma)*(b[k] - mb); da += (a[k] - ma)**2; db += (b[k] - mb)**2; } return n/Math.sqrt(da*db || 1); };
+  if (used){ for (let t = 0; t < 12; t++) for (const [prof, minor] of [[KS_MAJ, false], [KS_MIN, true]]){ const rot = H.map((_, k) => H[(k + t) % 12]), c = corr(rot, prof) + (first && first.pc === t ? 0.25 : 0); if (!best || c > best.c) best = {t, minor, c}; } }
+  if (!best){ const p = pads[skip] || {}; best = {t:(((p.root || 0) + (p.pitch || 0)) % 12 + 12) % 12, minor:true, c:0}; }
+  const sc = (best.minor ? SCALE_MIN : SCALE_MAJ).map(x => (x + best.t) % 12);
+  /* acorde de cada tramo: el triada de la escala que más notas cubre, con premio si su raíz es la nota del bajo */
+  const tri = sc.map((r, d) => { const th = sc[(d + 2) % 7], fi = sc[(d + 4) % 7], third = (th - r + 12) % 12, fifth = (fi - r + 12) % 12; return {d, root:r, type: fifth !== 7 ? 7 : third === 4 ? 1 : 2, tones:[r, th, fi]}; });
+  const pref = best.minor ? [0, 5, 2, 6] : [0, 4, 5, 3];
+  const chords = segH.map((h, g) => {
+    if (!h.some(Boolean)) return null;
+    let bc = null, bs = -1;
+    tri.forEach(c => { let sco = c.tones.reduce((x, pc, k) => x + h[pc]*(k ? 1 : 1.2), 0) + bassH[g][c.root]*2 - (c.type === 7 ? 0.5 : 0); if (sco > bs){ bs = sco; bc = c; } });
+    return bc;
+  });
+  const filled = chords.map((c, g) => c || tri[pref[g % 4]]);
+  return {key:best, sc, chords:filled, found:!!used, seg};
+}
+const chordName = c => NOTES[c.root] + (c.type === 2 ? 'm' : c.type === 7 ? '5' : '');
+function writeNotes(i, notes, tag){
+  const p = pads[i];
+  pushUndo();
+  const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), C = CR(i), Q = RR(i); R.fill(0); L.fill(0); O.fill(0); S.fill(0); C.fill(0); Q.fill(0);
+  notes.forEach(n => { if (n.q >= 0 && n.q < total()){ R[n.q] = n.v || 0.85; L[n.q] = Math.max(1, n.L || 1); S[n.q] = n.s || 0; C[n.q] = n.c || 0; } });
+  rollSel = null; rollMulti = []; paintSteps(); if (!$('#rack').hidden) drawRoll(); save();
+  toast(tag + (p.arp && notes.some(n => n.c) ? '. Ojo: con arpegio los acordes no suenan juntos.' : '.'));
+}
+function suggest(kind){
+  const i = sel, p = pads[i];
+  if (!p.kind){ toast('Este pad está vacío. Carga un sinte o un instrumento primero.'); return; }
+  const h = harmony(i), base = (p.root || 0) + (p.pitch || 0), T = total(), seg = h.seg;
+  /* semitonos para sonar la nota pc cerca del centro pedido */
+  const at = (pc, center) => { let s = ((pc - base) % 12 + 12) % 12; while (s - center > 6) s -= 12; while (center - s > 6) s += 12; return s; };
+  const kname = NOTES[h.key.t] + (h.key.minor ? ' menor' : ' mayor'), prog = h.chords.map(chordName).join(' ');
+  const head = (h.found ? 'Pega con el patrón: ' : 'El patrón no tiene notas; uso ') + kname + ' (' + prog + ')';
+  const notes = [];
+  if (kind === 'chords'){
+    const ks = Object.keys(COMP), rhy = COMP[ks[Math.floor(Math.random()*ks.length)]][1];
+    h.chords.forEach((c, g) => rhy.forEach(r => { if (r[0] >= seg) return; notes.push({q:g*seg + r[0], s:at(c.root, 0), L:Math.min(r[1], seg - r[0]), c:c.type, v: r[0] % GRP === 0 ? 1 : 0.8}); }));
+    writeNotes(i, notes, head + ', acordes escritos');
+  } else if (kind === 'bass'){
+    const shapes = [[[0,0,3],[3,0,1],[6,12,2],[8,0,3],[11,7,1],[14,0,2]], [[0,0,4],[4,7,2],[6,0,2],[8,0,4],[12,7,2],[14,12,2]], [[0,0,2],[2,0,1],[4,12,2],[6,0,1],[8,0,2],[10,7,1],[12,12,2],[14,7,2]], [[0,0,6],[6,0,2],[8,0,6],[14,10,2]]];
+    const sh = shapes[Math.floor(Math.random()*shapes.length)];
+    h.chords.forEach((c, g) => sh.forEach(x => { if (x[0] >= seg) return; const pc = (c.root + (x[1] === 7 ? (c.type === 7 ? 7 : (h.sc.includes((c.root + 7) % 12) ? 7 : 6)) : x[1] === 10 ? 10 : 0)) % 12; notes.push({q:g*seg + x[0], s:at(pc, -12) + (x[1] === 12 ? 12 : 0), L:Math.min(x[2], seg - x[0]), v: x[0] === 0 ? 1 : 0.8}); }));
+    writeNotes(i, notes, head + ', bajo escrito');
+  } else {
+    /* melodía: ritmo sincopado que se repite (A A B A), notas del acorde en los tiempos fuertes y pasos de la escala entre medio */
+    const rhyA = CUT_RHY[1][Math.floor(Math.random()*CUT_RHY[1].length)], rhyB = CUT_RHY[1][Math.floor(Math.random()*CUT_RHY[1].length)];
+    const deg = pc => h.sc.indexOf(pc), rel = (h.key.minor ? SCALE_MIN : SCALE_MAJ), tonic = at(h.key.t, 2);
+    /* grado de la escala (0 = tónica, 7 = una octava arriba) a semitonos del pad */
+    const semiOf = d => tonic + rel[((d % 7) + 7) % 7] + 12*Math.floor(d/7);
+    const near = (pc, cur) => { let d = deg(pc); while (d < cur - 3) d += 7; while (d > cur + 3) d -= 7; return d; };
+    let cur = near(h.chords[0].root, 4);
+    const phrase = (rhy, c, lenSeg, last) => {
+      const st = rhy.map(x => Math.round(x*lenSeg/16)).filter((x, k, a) => x < lenSeg && a.indexOf(x) === k), out = [];
+      st.forEach((x, k) => {
+        if (x % GRP === 0){ const opts = c.tones.map(pc => near(pc, cur)); cur = opts.reduce((bb, d) => Math.abs(d - cur) < Math.abs(bb - cur) || (Math.abs(d - cur) === Math.abs(bb - cur) && Math.random() < 0.5) ? d : bb, opts[0]); }
+        else cur += [-1, 1, 1, -1, 2, -2, 0][Math.floor(Math.random()*7)];
+        cur = clamp(cur, 0, 11);
+        /* no más de dos notas iguales seguidas */
+        if (out.length > 1 && out[out.length - 1].d === cur && out[out.length - 2].d === cur) cur = clamp(cur + (Math.random() < 0.5 ? -1 : 1), 0, 11);
+        if (last && k === st.length - 1) cur = clamp(near(c.root, cur), 0, 11);
+        out.push({x, d:cur, s:semiOf(cur)});
+      });
+      return out;
+    };
+    const A = h.chords.map(c => phrase(rhyA, c, seg, false)), B = h.chords.map((c, g) => phrase(rhyB, c, seg, g === h.chords.length - 1));
+    h.chords.forEach((c, g) => {
+      const src = g === 2 ? B[g] : g === 3 ? A[g].filter(n => n.x < seg/2).concat(B[g].filter(n => n.x >= seg/2)) : A[g];
+      src.forEach(n => notes.push({q:g*seg + n.x, s:n.s, v: n.x % GRP === 0 ? 1 : 0.78}));
+    });
+    notes.sort((a, b) => a.q - b.q);
+    notes.forEach((n, k) => { const nx = k + 1 < notes.length ? notes[k + 1].q : T; n.L = Math.max(1, Math.min(6, nx - n.q)); });
+    writeNotes(i, notes, head + ', melodía escrita');
+  }
+}
+$('#sugSel').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (v) suggest(v); });
 $('#chordPre').addEventListener('change', e => {
   if (e.target.value === '') return; const g = PROGS[+e.target.value];
   writeChords(g[1], COMP[g[2]][1], g[0].split(' · ')[0] + ' con ritmo ' + COMP[g[2]][0].toLowerCase());
@@ -3658,6 +3759,7 @@ async function sepRun(i){
       const L = out[k][0], R = out[k][1]; let e = 0; for (let j = 0; j < L.length; j += 7) e += L[j]*L[j]; e = Math.sqrt(e/(L.length/7));
       if (e < Math.max(0.002, lvl0*0.04)) continue;
       const j = free.shift(); if (j === undefined) break;
+      ownHere(j);
       await loadFile(j, wavFile(L, R, SR, base + ' · ' + SEP.names[k]));
       const q = pads[j]; q.name = base.slice(0, 16) + ' · ' + SEP.names[k];
       if (p.kind === 'video'){ q.link = i; q.lseg = [p.start, p.start + (b - a)/src.duration]; q.hold = !!p.hold; }
@@ -4501,6 +4603,8 @@ function padMenu(i, x, y){
   const hr = () => m.appendChild(document.createElement('hr'));
   const h = document.createElement('h3'); h.textContent = pname(i) + (has ? ' · ' + p.name : ' · vacío'); m.appendChild(h);
   add('Abrir sus notas en el secuenciador', () => { openRack(); if (!rollPiano){ rollPiano = true; } rollSel = null; rollMulti = []; paintRack(); }, {off:!has});
+  add('Sugerir melodía que pegue', () => { select(i); suggest('mel'); }, {off:!has});
+  add('Sugerir acordes que peguen', () => { select(i); suggest('chords'); }, {off:!has});
   add('Acordes al azar', () => { if (pads[i].kind) $('#chordRnd').click(); }, {off:!has});
   add('Línea al azar', () => { $('#bassRnd').click(); if (pads[i].kind) toast('Línea al azar escrita en ' + pname(i).toLowerCase() + '. Pulsa Play para oírla.'); }, {off:!has});
   let open = false; const subs = [];
