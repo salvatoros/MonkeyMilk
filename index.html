@@ -663,8 +663,10 @@ input[type=range]{accent-color:#c2c2c1}
 /* panel del pad sin barra de scroll a la vista; las perillas de efectos más juntas para que quepan sin desplazarse */
 .panel{scrollbar-width:none}
 .panel::-webkit-scrollbar{display:none}
-.panel .knobs{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px 2px}
-.panel .knobs .kf{width:52px}
+.box.panel,.panel{scrollbar-width:none !important}
+/* presets en una sola fila */
+#fxPre{flex:1 1 auto;min-width:0}
+#fxPreName{width:96px !important;flex:0 1 96px}
 </style>
 
 <header class="top">
@@ -887,7 +889,7 @@ input[type=range]{accent-color:#c2c2c1}
       <label class="f">Ritmo del gater <select id="padGateRate" aria-label="Ritmo del gater"><option value="8">1/2</option><option value="4">1/4</option><option value="2">1/8</option><option value="1.3333">1/8 tresillo</option><option value="1">1/16</option><option value="0.5">1/32</option></select></label>
       <h2>Video solo de este pad</h2>
       <div class="knobs" id="pfxV"></div>
-      <p class="note">También puedes arrastrar archivos de audio o video directo a un pad. Los pads marcados demo traen sonidos de ejemplo.</p>
+      
       <input id="file" type="file" accept="audio/*,video/*" multiple hidden>
     </section>
   </div>
