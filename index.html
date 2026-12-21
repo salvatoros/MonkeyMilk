@@ -4059,7 +4059,7 @@ async function cleanCut(i){
     await new Promise(res => { v.onseeked = res; v.currentTime = a*d; setTimeout(res, 8000); });
     toast('Preparando la imagen del recorte… ' + was + ' s');
     const st = v.captureStream(), type = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-    const r = new MediaRecorder(st, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250} : {videoKeyFrameIntervalDuration:250}), ch = [];
+    const r = new MediaRecorder(st, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250, audioBitsPerSecond:320000} : {videoKeyFrameIntervalDuration:250, audioBitsPerSecond:320000}), ch = [];
     r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
     const done = new Promise(res => { r.onstop = res; });
     r.start(250); await v.play();
@@ -4368,9 +4368,9 @@ async function startCapture(){
   initAudio();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ toast('Aquí no se puede capturar. Abre el archivo en Chrome en la laptop.'); return; }
   try {
-    const opts = {video:{frameRate:30}, audio:true};
+    const opts = {video:{frameRate:30}, audio:CAP_AUDIO};
     try { if (window.CaptureController){ const c = new CaptureController(); c.setFocusBehavior('no-focus-change'); opts.controller = c; } } catch (e) {}
-    capStream = await navigator.mediaDevices.getDisplayMedia(opts); capSess = Date.now();
+    capStream = await navigator.mediaDevices.getDisplayMedia(opts); capSess = Date.now(); rawAudio(capStream);
     capVideo = document.createElement('video'); capVideo.muted = true; capVideo.playsInline = true; capVideo.srcObject = capStream;
     const pr = capVideo.play(); if (pr && pr.catch) pr.catch(() => {});
     capStream.getVideoTracks()[0].addEventListener('ended', stopCapture);
@@ -4429,7 +4429,7 @@ async function ytCapture(){
   initAudio();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ toast('Este navegador no puede grabar. Usa Chrome en la laptop.'); return; }
   try {
-    capStream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30}, audio:true, preferCurrentTab:true, selfBrowserSurface:'include', surfaceSwitching:'exclude'});
+    capStream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30}, audio:CAP_AUDIO, preferCurrentTab:true, selfBrowserSurface:'include', surfaceSwitching:'exclude'}); rawAudio(capStream);
   } catch (e) { capStream = null; paintCap(); toast('No se pudo grabar. En el aviso de Chrome elige "Esta pestaña" y deja activado compartir el audio.'); return; }
   const tr = capStream.getVideoTracks()[0];
   ytCrop = null;
@@ -4524,6 +4524,10 @@ function recStop(){
   recorder.stop();
 }
 let recLatch = false, capSess = 0;
+/* audio de la pestaña tal cual: sin cancelación de eco, sin quitar ruido y sin control de volumen automático.
+   Chrome los aplica si no se le dice, y eso deja el sonido acuoso, como un stem separado con IA */
+function rawAudio(st){ st.getAudioTracks().forEach(t => { try { t.applyConstraints({echoCancellation:false, noiseSuppression:false, autoGainControl:false}).catch(() => {}); } catch (e) {} }); }
+const CAP_AUDIO = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:2, sampleRate:48000, suppressLocalAudioPlayback:false};
 /* cortes que puede haber huecos: el corte del pad 5 puede existir sin el del pad 4 */
 const nSubs = p => p.subs ? p.subs.filter(Boolean).length : 0;
 function tidySubs(a, min){ const q = a.map(c => c && c.end - c.start > min ? c : null); while (q.length && !q[q.length - 1]) q.pop(); return q.some(Boolean) ? q : null; }
@@ -4544,7 +4548,7 @@ async function cutsRecord(){
   if (!ytCap) await ytCapture();
   if (!ytCap || !capStream || recorder){ return; }
   const i = sel < NPAD ? sel : 0, type = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-  let r; try { r = new MediaRecorder(capStream, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250} : {videoKeyFrameIntervalDuration:250}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return; }
+  let r; try { r = new MediaRecorder(capStream, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250, audioBitsPerSecond:320000} : {videoKeyFrameIntervalDuration:250, audioBitsPerSecond:320000}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return; }
   const c = cutRec = {pad:i, r, chunks:[], marks:[], on:false, t0:0, cr:cropRect ? {x:cropRect.x, y:cropRect.y, w:cropRect.w, h:cropRect.h} : null};
   r.ondataavailable = e => { if (e.data && e.data.size) c.chunks.push(e.data); };
   r.onstop = () => cutsDone(c);
@@ -4591,7 +4595,7 @@ function holdStart(i, force){
   /* se graba la pestaña entera y el recorte se aplica al mostrar: así la imagen no se congela aunque esta pestaña quede detrás */
   const stream = capStream, cr = cropRect ? {x:cropRect.x, y:cropRect.y, w:cropRect.w, h:cropRect.h} : null; recCv = null;
   /* fotogramas clave cada cuarto de segundo: sin ellos el video no puede saltar al inicio del recorte y arranca desde el principio */
-  try { r = new MediaRecorder(stream, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250} : {videoKeyFrameIntervalDuration:250}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return false; }
+  try { r = new MediaRecorder(stream, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250, audioBitsPerSecond:320000} : {videoKeyFrameIntervalDuration:250, audioBitsPerSecond:320000}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return false; }
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const dur = (performance.now() - recT0)/1000;
