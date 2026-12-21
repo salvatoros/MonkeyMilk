@@ -1005,7 +1005,14 @@ function stopPad(i){
   if (p.src){ try { p.src.stop(); } catch (e) {} p.src = null; }
   if (p.rsrc){ try { p.rsrc.stop(); } catch (e) {} p.rsrc = null; }
   if (p.video && p.playing) p.video.pause();
-  p.playing = false;
+  p.playing = false; parkVideo(p);
+}
+/* el video quieto espera en el inicio del recorte, así al tocarlo no asoma el principio del clip */
+function parkVideo(p){
+  const v = p.video, d = p.dur || 0;
+  if (!v || p.kind !== 'video' || !d || pads.some(q => q !== p && q.video === v && q.playing)) return;
+  const t = (p.rev ? p.end : p.start)*d;
+  if (Math.abs(v.currentTime - t) > 0.05){ try { v.currentTime = t; } catch (e) {} }
 }
 function disposeMedia(p){
   if (p.video && !allStates().some(q => q !== p && q.video === p.video) && !inHistory(p.video)){
@@ -1032,7 +1039,8 @@ function startVideo(p, vel, a, b, rate, mute){
     try { v.currentTime = Math.max(0, p.rb*d - 0.03); } catch (e) {}
     p.playing = true; return;
   }
-  try { v.currentTime = p.ra*d; } catch (e) {}
+  if (Math.abs(v.currentTime - p.ra*d) > 0.04){ try { v.currentTime = p.ra*d; } catch (e) {} }
+  p.seekWait = v.seeking ? performance.now() : 0;
   p.vgain.gain.value = mute ? 0 : p.vol*(0.3 + 0.7*vel); applyVideoAfx(p, true);
   /* ajustado al tempo: el video va a la velocidad del proyecto sin cambiar de tono */
   const sy = !rate && p.sync && p.cbpm;
@@ -2292,6 +2300,8 @@ function frame(now){
         else { v.pause(); p.playing = false; continue; }
       }
       if (!v.videoWidth && v.readyState >= 2 && !v._warn && now - p.visT > 700){ v._warn = 1; toast('El clip de «' + p.name + '» no trae imagen, solo sonido. Vuelve a grabarlo eligiendo la pestaña del video.'); }
+      /* mientras salta al inicio del recorte no se dibuja: así no se ve el principio del clip (títulos de YouTube) */
+      if (p.seekWait){ if (v.seeking && now - p.seekWait < 1500) continue; p.seekWait = 0; }
       if (v.readyState >= 1 && v.videoWidth && !p.noVid){
         if (gl) layers.push(p);
         else {
@@ -2518,6 +2528,7 @@ $('#empty').addEventListener('click', () => { pushUndo(); const p = pads[sel]; s
 $('#learn').addEventListener('click', () => { learn = learn === sel ? null : sel; paintPanel(); if (learn !== null && !midi) connectMidi(); });
 $('#padVol').addEventListener('input', e => { pads[sel].vol = +e.target.value; if (pads[sel].vgain) pads[sel].vgain.gain.value = pads[sel].vol; });
 $('#padStart').addEventListener('input', e => { const p = pads[sel]; p.start = Math.min(+e.target.value, p.end - 0.02); e.target.value = p.start; });
+$('#padStart').addEventListener('change', () => parkVideo(pads[sel]));
 $('#padEnd').addEventListener('input', e => { const p = pads[sel]; p.end = Math.max(+e.target.value, p.start + 0.02); e.target.value = p.end; });
 $('#play').addEventListener('click', () => { if (playing) pauseSeq(); else togglePlay(); });
 $('#quantBtn').classList.toggle('on', quant);
@@ -3809,7 +3820,7 @@ $('#slInside').addEventListener('click', () => {
   const p = pads[sl.pad], total = sl.dur, m = slCuts();
   slStop(); p.start = sl.tA/total; p.end = Math.min(1, sl.tB/total);
   p.subs = m.map(c => ({start: c[0]/total, end: Math.min(1, c[1]/total)}));
-  $('#slicer').hidden = true; paintPad(sl.pad); paintPanel(); save();
+  parkVideo(p); $('#slicer').hidden = true; paintPad(sl.pad); paintPanel(); save();
   toast(m.length + ' cortes guardados dentro del pad ' + (sl.pad + 1) + '. Tócalo para entrar.');
 });
 /* cortes al azar: una frase hecha con pocos cortes del mismo pad, todos en su tono original, y una perilla de intensidad.
@@ -3998,7 +4009,7 @@ $('#slTrim').addEventListener('click', () => {
     const q = p.subs.map(c => ({start:Math.max(c.start, a), end:Math.min(c.end, b)})).filter(c => c.end - c.start > 0.005);
     p.subs = q.length ? q : null;
   }
-  $('#slicer').hidden = true; paintPad(sl.pad); paintPanel(); save();
+  $('#slicer').hidden = true; parkVideo(p); paintPad(sl.pad); paintPanel(); save();
   toast('Clip recortado: suena solo el tramo elegido' + (p.subs ? ', también dentro de sus cortes.' : '.'));
 });
 /* pre-escucha al mover: el inicio suena desde ahí hacia adelante, el final suena lo que queda justo antes de él */
