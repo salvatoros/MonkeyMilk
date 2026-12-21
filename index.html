@@ -518,6 +518,20 @@ input{caret-color:var(--hot)}
 .fx{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
 .fxc .btn:first-child{min-width:0;flex:0 0 92px;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .fxc .row .btn:not(:first-child){padding-inline:6px}
+/* panel del pad: grupos con su nombre y casillas del mismo ancho, para que nada quede suelto */
+.pgrp{display:grid;grid-template-columns:minmax(0,1fr);row-gap:4px}
+.pgrp+.pgrp{padding-top:8px;border-top:1px solid var(--line)}
+.pgrp .gl{font-size:11px;line-height:16px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgrp>div{display:grid;gap:4px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pgrp .btn{height:28px;padding:0 6px;font-size:11.5px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pgrp .btn#learn,.pgrp .btn#ccLearn,.pgrp .btn#scSrc,.pgrp .btn#own{width:auto;display:block}
+.gcut{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.gcut:not(:has(:not([hidden]))){display:none}
+.gcut .cutamt{height:28px;font-size:11.5px}.gcut .cutamt input{flex:1;width:auto;min-width:40px}
+#empty{color:var(--mute)}#empty:hover:not(:disabled){color:var(--rec);border-color:color-mix(in oklab,var(--rec) 50%,var(--line2))}
+.panel>.row:first-child{margin-bottom:2px}
+.ptab>label.f,.ptab>.f{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:12px;align-items:center;font-size:11px;color:var(--mute)}
 /* los botones sobre el video van sólidos para leerse sobre cualquier imagen */
 .stagebar{opacity:1}
 /* los patrones conservan su color: es información, no adorno */
@@ -659,30 +673,11 @@ input{caret-color:var(--hot)}
   <div class="colC">
     <section class="box panel">
       <div class="row"><h2 class="pname" id="pName"></h2><span class="chip" id="pKind"></span></div>
-      <div class="row">
-        <button class="btn pri" id="load">Cargar clip</button>
-        <button class="btn" id="libBtn">Sonidos</button>
-        <button class="btn" id="clipBtn" aria-expanded="false">Clips usados</button>
-        <button class="btn" id="camBtn">Cámara</button>
-        <button class="btn" id="loop">Loop</button>
-        <button class="btn" id="hold">Mantener</button>
-        <button class="btn" id="drive">Afecta al video</button>
-        <button class="btn" id="silent" title="El video se ve pero no suena">Sin sonido</button>
-        <button class="btn" id="noVid" title="El clip suena pero su imagen no sale en la pantalla">Sin imagen</button>
-        <button class="btn" id="own">Solo en patrón A</button>
-        <button class="btn" id="mute">Mute</button>
-        <button class="btn" id="solo">Solo</button>
-        <button class="btn" id="learn">Asignar pad de la Mikro</button>
-        <button class="btn" id="ccLearn">Asignar perilla de la Mikro</button>
-        <button class="btn" id="scSrc">Dispara el sidechain</button>
-        <button class="btn" id="slice">Cortar en pads</button>
-        <button class="btn" id="sepBtn" title="Separa voz, batería, bajo y otros con IA, cada uno en un pad libre">Separar (IA)</button>
-        <button class="btn" id="cutsRnd" hidden title="Escribe en el secuenciador una línea al azar que salta entre los cortes de este pad, sin cambiar el tono">Cortes al azar</button>
-        <label class="cutamt" id="cutsAmtBox" hidden title="Poca: pocas notas largas y en orden. Mucha: más notas, más cortes distintos y redobles">Intensidad <input type="range" id="cutsAmt" min="0" max="1" step="0.05" value="0.4" aria-label="Intensidad de los cortes al azar"></label>
-        <button class="btn" id="subsOff" hidden>Quitar cortes</button>
-        <button class="btn" id="empty">Vaciar</button>
-        <button class="btn" id="diagBtn">Diagnóstico</button>
-      </div>
+      <div class="pgrp"><span class="gl">Origen</span><div class="g4"><button class="btn pri" id="load">Cargar clip</button><button class="btn" id="libBtn">Sonidos</button><button class="btn" id="clipBtn" aria-expanded="false">Clips usados</button><button class="btn" id="camBtn">Cámara</button></div></div>
+      <div class="pgrp"><span class="gl">Al tocar</span><div class="g4"><button class="btn" id="hold">Mantener</button><button class="btn" id="loop">Loop</button><button class="btn" id="mute">Mute</button><button class="btn" id="solo">Solo</button></div></div>
+      <div class="pgrp"><span class="gl">Imagen y sonido</span><div class="g4"><button class="btn" id="drive" title="Los efectos de video reaccionan a este pad">Mueve video</button><button class="btn" id="silent" title="El video se ve pero no suena">Sin sonido</button><button class="btn" id="noVid" title="El clip suena pero su imagen no sale en la pantalla">Sin imagen</button><button class="btn" id="scSrc">Dispara el sidechain</button></div></div>
+      <div class="pgrp"><span class="gl">Patrón y Mikro</span><div class="g3"><button class="btn" id="own">Solo en patrón A</button><button class="btn" id="learn" title="Asigna un pad de la Mikro a este pad">Pad de la Mikro</button><button class="btn" id="ccLearn" title="Asigna una perilla de la Mikro a la última perilla que tocaste">Perilla de la Mikro</button></div></div>
+      <div class="pgrp"><span class="gl">Herramientas</span><div class="g4"><button class="btn" id="slice" title="Corta el clip en pads según sus golpes">Cortar</button><button class="btn" id="sepBtn" title="Separa voz, batería, bajo y otros con IA, cada uno en un pad libre">Separar IA</button><button class="btn" id="diagBtn">Diagnóstico</button><button class="btn" id="empty">Vaciar</button></div><div class="gcut"><button class="btn" id="cutsRnd" hidden title="Escribe en el secuenciador una línea al azar que salta entre los cortes de este pad, sin cambiar el tono">Cortes al azar</button><label class="cutamt" id="cutsAmtBox" hidden title="Poca: pocas notas largas y en orden. Mucha: más notas, más cortes distintos y redobles">Intensidad <input type="range" id="cutsAmt" min="0" max="1" step="0.05" value="0.4" aria-label="Intensidad de los cortes al azar"></label><button class="btn" id="subsOff" hidden>Quitar cortes</button></div></div>
       <div class="menu" id="clipMenu" hidden></div>
       <div class="slicer" id="diag" hidden><textarea id="diagTxt" readonly rows="9" aria-label="Diagnóstico del pad" style="width:100%;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;resize:vertical"></textarea><div class="row"><button class="btn pri" id="diagCopy">Copiar</button><button class="btn" id="diagRef">Actualizar</button><button class="btn" id="diagClose">Cerrar</button></div></div>
       <div class="slicer" id="lib" hidden>
@@ -2097,7 +2092,7 @@ function paintMeter(){
 }
 function paintExtra(){
   $('#mvol').value = extra.vol; $('#ovText').value = extra.text; $('#trSel').value = extra.tr; $('#txStyle').value = extra.ts; $('#txAnim').value = extra.ta; if (mgain) mgain.gain.value = extra.vol;
-  $('#scSrc').classList.toggle('on', extra.sc === sel); $('#scSrc').textContent = extra.sc === sel ? 'Dispara el sidechain' : 'Sidechain: lo dispara ' + pname(extra.sc).toLowerCase();
+  $('#scSrc').classList.toggle('on', extra.sc === sel); $('#scSrc').textContent = 'Sidechain'; $('#scSrc').title = extra.sc === sel ? 'Este pad dispara el sidechain' : 'Hacer que este pad dispare el sidechain (ahora lo dispara ' + pname(extra.sc).toLowerCase() + ')';
 }
 FX.filter(f => f.v).forEach(f => { const o = document.createElement('option'); o.value = f.id; o.textContent = 'Golpe de ' + f.name; $('#trSel').appendChild(o); });
 $('#trSel').addEventListener('change', e => { extra.tr = e.target.value; save(); });
@@ -2465,7 +2460,7 @@ function paintPanel(){
   $('#mute').classList.toggle('on', p.mute); $('#solo').classList.toggle('on', p.solo);
   $('#hold').classList.toggle('on', !!p.hold); $('#hold').disabled = !p.kind;
   $('#drive').classList.toggle('on', p.drive !== false); $('#drive').disabled = !p.kind; $('#silent').classList.toggle('on', !!p.silent); $('#silent').disabled = p.kind !== 'video'; $('#noVid').classList.toggle('on', !!p.noVid); $('#noVid').disabled = p.kind !== 'video'; $('#padFx').value = p.fxHit || ''; $('#padLook').value = p.look || ''; $('#padLook').disabled = p.kind !== 'video'; paintPfx();
-  $('#own').classList.toggle('on', !!over[pat][sel]); $('#own').textContent = 'Solo en patrón ' + LET[pat]; $('#subsOff').hidden = !(p.subs && p.subs.length); $('#cutsRnd').hidden = !(p.subs && p.subs.length > 1); $('#cutsAmtBox').hidden = $('#cutsRnd').hidden;
+  $('#own').classList.toggle('on', !!over[pat][sel]); $('#own').textContent = 'Solo en ' + LET[pat]; $('#own').title = 'Este pad tiene su propio clip y ajustes en el patrón ' + LET[pat]; $('#subsOff').hidden = !(p.subs && p.subs.length); $('#cutsRnd').hidden = !(p.subs && p.subs.length > 1); $('#cutsAmtBox').hidden = $('#cutsRnd').hidden;
   $('#padPitch').value = p.pitch || 0; $('#pitchL').textContent = 'Tono ' + ((p.pitch || 0) > 0 ? '+' : '') + (p.pitch || 0);
   $('#padPitch').disabled = !p.kind; $('#padPan').value = p.pan || 0; $('#padPan').disabled = !p.kind; $('#panL').textContent = panText(p.pan || 0);
   $('#rev').classList.toggle('on', !!p.rev); $('#rev').disabled = !p.kind; paintAuto(); paintExtra(); paintClipInfo(); $('#fxPre').value = ''; if (dj.on) djOptions();
@@ -2474,7 +2469,7 @@ function paintPanel(){
   $('#padArp').disabled = $('#padArpMode').disabled = $('#padArpDir').disabled = !p.kind; $('#padGate').disabled = !p.kind;
   ['padVol','padStart','padEnd','loop','mute','solo','empty'].forEach(id => { $('#' + id).disabled = !p.kind; });
   $('#learn').classList.toggle('on', learn === sel);
-  $('#learn').textContent = learn === sel ? 'Ahora golpea el pad en la Mikro' : 'Asignar pad de la Mikro';
+  $('#learn').textContent = learn === sel ? 'Golpea en la Mikro' : 'Pad de la Mikro';
 }
 function select(i){
   if (i === sel) return;
