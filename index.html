@@ -659,6 +659,12 @@ input[type=range]{accent-color:#c2c2c1}
 .mbar{flex:1;height:6px;border-radius:9999px;background:#0b0b0d;box-shadow:inset 0 1px 2px rgba(0,0,0,.8);overflow:hidden}
 .mbar i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s linear}
 #mstAuto{min-width:150px}
+
+/* panel del pad sin barra de scroll a la vista; las perillas de efectos más juntas para que quepan sin desplazarse */
+.panel{scrollbar-width:none}
+.panel::-webkit-scrollbar{display:none}
+.panel .knobs{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px 2px}
+.panel .knobs .kf{width:52px}
 </style>
 
 <header class="top">
