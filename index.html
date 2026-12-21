@@ -625,25 +625,14 @@ input[type=range]{accent-color:#c2c2c1}
 /* M S R: botoncitos de goma */
 .pb{background:linear-gradient(180deg,#36363a,#26262a);border-color:rgba(0,0,0,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 1px 0 rgba(0,0,0,.6);color:var(--dim)}
 .pb:active{transform:translateY(1px);box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
-/* botones de plástico brillante; los encendidos quedan hundidos */
-.btn{background-color:#222225;background-image:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 48%,rgba(0,0,0,.14));border-color:rgba(0,0,0,.55);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 1px 0 rgba(0,0,0,.6),0 3px 6px -3px rgba(0,0,0,.6);transition:transform .05s ease-out,box-shadow .05s ease-out,background-color .12s}
-.btn:hover:not(:disabled){background-color:#2a2a2e;border-color:rgba(0,0,0,.55)}
-.btn:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(0,0,0,.5),0 0 0 rgba(0,0,0,0)}
-.btn:disabled{background-image:none;box-shadow:none;background-color:transparent;border-color:var(--line)}
-.btn.on{background-color:color-mix(in oklab,var(--hot) 16%,#18181a);background-image:linear-gradient(180deg,rgba(0,0,0,.22),rgba(255,255,255,.03));
-  border-color:color-mix(in oklab,var(--hot) 40%,#000);box-shadow:inset 0 2px 4px rgba(0,0,0,.55),inset 0 0 10px color-mix(in oklab,var(--hot) 18%,transparent),0 1px 0 rgba(255,255,255,.05)}
-.btn.pri{background-color:#efebe4;background-image:linear-gradient(180deg,#fffdf9,#efebe4 55%,#ddd8cf);border-color:#bdb8ae;color:#101012;
-  box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(0,0,0,.6),0 4px 8px -4px rgba(0,0,0,.7)}
-.btn.pri:hover:not(:disabled){background-color:#f7f4ef;border-color:#c8c3b9}
-.ptabs .btn.on{background-color:#efebe4;background-image:linear-gradient(180deg,#fffdf9,#e6e1d8);color:#101012;border-color:#bdb8ae;box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(0,0,0,.6)}
-.btn.rec.on{background-color:var(--rec);background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.2));border-color:#7a1d20}
-.stagebar .btn{background-image:none}
+/* plástico brillante solo en el transporte (play, parar, grabar); el resto de botones queda plano como antes */
+.tbtn{background-color:#222225;background-image:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.015) 48%,rgba(0,0,0,.16));border-color:rgba(0,0,0,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 0 rgba(0,0,0,.6),0 3px 6px -3px rgba(0,0,0,.6);transition:transform .05s ease-out,box-shadow .05s ease-out}
+.tbtn:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.tbtn.on{background-color:color-mix(in oklab,var(--hot) 16%,#18181a);background-image:linear-gradient(180deg,rgba(0,0,0,.22),rgba(255,255,255,.03));box-shadow:inset 0 2px 4px rgba(0,0,0,.55),inset 0 0 10px color-mix(in oklab,var(--hot) 18%,transparent)}
+.btn.rec.tbtn.on{background-color:var(--rec);background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(0,0,0,.2));border-color:#7a1d20}
 /* perillas con tapa de plástico */
 .kn{background:radial-gradient(circle at 36% 30%,#505056,#2a2a2e 55%,#17171a 100%);box-shadow:0 2px 0 rgba(0,0,0,.6),0 5px 9px -4px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.16)}
-/* cajas apenas levantadas y entradas hundidas */
-.box{box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 14px 30px -20px rgba(0,0,0,.9)}
-select,input[type=text],input[type=number]{box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}
 .stage{outline:1px solid rgba(0,0,0,.6)}
 </style>
 
@@ -918,11 +907,13 @@ const DEMO = ['Bombo','Caja','Hat','Hat abierto','Palma','Tom','Bajo','Acorde'];
 const FX = [
   {id:'glitch',name:'Glitch',v:1},{id:'rgb',name:'RGB',v:1},{id:'mirror',name:'Espejo',v:1},
   {id:'pixel',name:'Pixel',v:1},{id:'fb',name:'Feedback',v:1},{id:'hue',name:'Color',v:1},{id:'glow',name:'Glow',v:1},{id:'scr',name:'Codificado',v:1},
-  {id:'filter',name:'Filtro'},{id:'delay',name:'Delay'},{id:'reverb',name:'Reverb'},{id:'crush',name:'Distorsión'}
+  {id:'filter',name:'Filtro'},{id:'delay',name:'Delay'},{id:'reverb',name:'Reverb'},{id:'crush',name:'Distorsión'},
+  {id:'hpf',name:'Pasa altos'},{id:'bass',name:'Graves'},{id:'air',name:'Brillo'},{id:'bits',name:'Bits'},{id:'comp',name:'Compresor'},
+  {id:'chorus',name:'Chorus'},{id:'phaser',name:'Phaser'},{id:'apan',name:'Auto-pan'},{id:'width',name:'Estéreo'}
 ];
 
 /* ---------- estado ---------- */
-let store = {};
+let store = {}, gRack = null;
 try { store = JSON.parse(localStorage.getItem('golpe-v1') || '{}') || {}; } catch (e) {}
 /* proyectos de antes: la batería de ejemplo vivía en los pads 1 a 8; ahora vive en sus propios canales */
 const legacy = Array.isArray(store.patterns) && Array.isArray(store.patterns[0]) && store.patterns[0].length !== 6*N;
@@ -1014,7 +1005,9 @@ function synth(len, fn){
 }
 function impulse(sec){
   const sr = ctx.sampleRate, n = Math.floor(sec*sr), b = ctx.createBuffer(2, n, sr);
-  for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/n, 2.6); }
+  const pre = Math.floor(0.012*sr);
+  for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); let lp = 0;
+    for (let i = pre; i < n; i++){ const x = (i - pre)/(n - pre), k = 0.08 + 0.85*x; lp += (Math.random()*2 - 1 - lp)*(1 - k); d[i] = lp*Math.pow(1 - x, 2.2)*(1 + (i - pre < sr*0.08 && Math.random() < 0.004 ? 3 : 0)); } }
   return b;
 }
 function makeDemoKit(){
@@ -1043,8 +1036,9 @@ function initAudio(){
   conv = ctx.createConvolver(); conv.buffer = impulse(2.4); rwet = ctx.createGain(); rwet.gain.value = 0;
   comp = ctx.createDynamicsCompressor();
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024; abuf = new Float32Array(analyser.fftSize);
-  bus.connect(shaper); shaper.connect(filter); filter.connect(comp);
-  filter.connect(dwet); dwet.connect(delay); delay.connect(dfb); dfb.connect(delay); delay.connect(comp);
+  gRack = makeRack(); bus.connect(shaper); shaper.connect(filter); filter.connect(gRack.in); gRack.out.connect(comp);
+  const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 4200; dlp.Q.value = 0.5;
+  filter.connect(dwet); dwet.connect(delay); delay.connect(dlp); dlp.connect(dfb); dfb.connect(delay); delay.connect(comp);
   filter.connect(rwet); rwet.connect(conv); conv.connect(comp);
   rbus = ctx.createGain(); rbus.connect(analyser);
   /* salida: limitador para que nada sature, volumen general y medidor */
@@ -1072,6 +1066,7 @@ function applyAudioFx(){
   delay.delayTime.setTargetAtTime(60/bpm*0.75, t, 0.05);
   dwet.gain.setTargetAtTime(fx.delay.on ? fx.delay.amt*0.9 : 0, t, 0.03);
   rwet.gain.setTargetAtTime(fx.reverb.on ? fx.reverb.amt*1.4 : 0, t, 0.03);
+  if (gRack){ const a = {}; RACK.forEach(k => { if (fx[k]) a[k] = fx[k].on ? fx[k].amt : 0; }); gRack.set(a, t); }
   if (fx.crush.on){
     const k = 1 + fx.crush.amt*50, c = new Float32Array(1024), n = Math.tanh(k);
     for (let i = 0; i < 1024; i++){ const x = i/511.5 - 1; c[i] = Math.tanh(k*x)/n * (1 - fx.crush.amt*0.45); }
@@ -1287,6 +1282,7 @@ function playBuf(p, t, vel, semi, len){
     cg.gain.value = 1 - af.chop; cd.gain.value = af.chop;
     co.connect(cd); cd.connect(cg.gain); out.connect(cg); osc.push(co); out = cg;
   }
+  if (rackOn(af)){ const R = makeRack(t); R.set(af, t); out.connect(R.in); out = R.out; osc.push(...R.osc); }
   if (p.pan && ctx.createStereoPanner){ const pn = ctx.createStereoPanner(); pn.pan.value = clamp(p.pan, -1, 1); out.connect(pn); out = pn; }
   if (osc.length) s.addEventListener('ended', () => osc.forEach(o => { try { o.stop(); } catch (e) {} }));
   /* sidechain: la parte marcada del sonido pasa por un bus que se agacha con cada golpe del pad que lo dispara */
@@ -1299,6 +1295,61 @@ function playBuf(p, t, vel, semi, len){
   if (len){ gg.gain.setValueAtTime(lv, t + Math.max(0, len - 0.012)); gg.gain.linearRampToValueAtTime(0, t + len); s.stop(t + len + 0.02); }
   s._g = gg;
   return s;
+}
+
+/* rack de efectos, inspirado en los que trae FL Studio: Fruity Filter (pasa altos), Bass Boost y Parametric EQ (graves y brillo),
+   Squeeze (bits), Limiter/Compressor, Chorus, Phaser, PanOMatic (auto-pan) y Stereo Enhancer (estéreo).
+   El mismo rack va en cada nota, en la cadena de cada video y en la salida general. En cero no cambia nada */
+const RACK = ['hpf','bass','air','bits','comp','chorus','phaser','apan','width'];
+const rackOn = af => RACK.some(k => (af[k] || 0) > 0);
+const bitCurves = {};
+function bitCurve(a){
+  const key = Math.round(a*20); if (!key) return null;
+  if (!bitCurves[key]){ const steps = Math.pow(2, 16 - key/20*13), c = new Float32Array(4096); for (let i = 0; i < 4096; i++){ const x = i/2047.5 - 1; c[i] = Math.round(x*steps)/steps; } bitCurves[key] = c; }
+  return bitCurves[key];
+}
+function makeRack(t0){
+  const c = ctx, R = {osc:[]};
+  const g = () => c.createGain(), bq = (type, f, q) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; if (q != null) n.Q.value = q; return n; };
+  const lfo = (f, type) => { const o = c.createOscillator(); o.type = type || 'sine'; o.frequency.value = f; o.start(t0 || c.currentTime); R.osc.push(o); return o; };
+  R.in = g();
+  R.hp = bq('highpass', 10, 0.7); R.lo = bq('lowshelf', 110); R.hi = bq('highshelf', 5500); R.lo.gain.value = 0; R.hi.gain.value = 0;
+  R.bits = c.createWaveShaper();
+  R.cmp = c.createDynamicsCompressor(); R.cmp.threshold.value = 0; R.cmp.ratio.value = 1; R.cmp.knee.value = 6; R.cmp.attack.value = 0.004; R.cmp.release.value = 0.18; R.mk = g();
+  /* el compresor solo entra cuando se usa: si no, su anticipación de 6 ms atrasaría el sonido */
+  R.post = g(); R.byp = g(); R.mk.gain.value = 0;
+  R.in.connect(R.hp); R.hp.connect(R.lo); R.lo.connect(R.hi); R.hi.connect(R.bits); R.bits.connect(R.cmp); R.cmp.connect(R.mk); R.mk.connect(R.post); R.bits.connect(R.byp); R.byp.connect(R.post);
+  /* chorus: dos retardos cortos que se mueven en contra, uno a cada lado */
+  R.chS = g(); R.chW = g(); R.chW.gain.value = 0;
+  const dL = c.createDelay(0.05), dR = c.createDelay(0.05), mg = c.createChannelMerger(2), cl = lfo(0.8), cgL = g(), cgR = g();
+  dL.delayTime.value = 0.018; dR.delayTime.value = 0.024; cgL.gain.value = 0.0025; cgR.gain.value = -0.0025;
+  cl.connect(cgL); cgL.connect(dL.delayTime); cl.connect(cgR); cgR.connect(dR.delayTime);
+  R.post.connect(R.chS); R.post.connect(dL); R.post.connect(dR); dL.connect(mg, 0, 0); dR.connect(mg, 0, 1); mg.connect(R.chW); R.chW.connect(R.chS);
+  /* phaser: cuatro pasa todo que barren juntos */
+  R.phS = g(); R.phW = g(); R.phW.gain.value = 0; R.phD = g();
+  const pl = lfo(0.3), pg = g(); pg.gain.value = 650; pl.connect(pg);
+  let pn = R.chS; R.chS.connect(R.phD); R.phD.connect(R.phS);
+  for (let k = 0; k < 4; k++){ const ap = bq('allpass', 900, 0.6); pg.connect(ap.frequency); pn.connect(ap); pn = ap; }
+  pn.connect(R.phW); R.phW.connect(R.phS);
+  /* auto-pan a tiempo con el tema */
+  R.ap = c.createStereoPanner ? c.createStereoPanner() : g();
+  R.apO = lfo(1); R.apG = g(); R.apG.gain.value = 0; R.apO.connect(R.apG); if (R.ap.pan) R.apG.connect(R.ap.pan);
+  R.phS.connect(R.ap);
+  /* estéreo: el lado derecho llega unos milisegundos tarde (efecto Haas) */
+  const sp = c.createChannelSplitter(2), wm = c.createChannelMerger(2); R.wd = c.createDelay(0.05); R.wd.delayTime.value = 0;
+  R.ap.connect(sp); sp.connect(wm, 0, 0); sp.connect(R.wd, 1); R.wd.connect(wm, 0, 1);
+  R.out = g(); wm.connect(R.out);
+  R.set = (af, t) => {
+    t = t || c.currentTime; const v = k => clamp(+af[k] || 0, 0, 1), st = (prm, x) => prm.setTargetAtTime(x, t, 0.02);
+    st(R.hp.frequency, 10*Math.pow(150, v('hpf')));
+    st(R.lo.gain, v('bass')*12); st(R.hi.gain, v('air')*10);
+    R.bits.curve = bitCurve(v('bits'));
+    const cm = v('comp'); st(R.cmp.threshold, -cm*38); st(R.cmp.ratio, 1 + cm*11); st(R.mk.gain, cm > 0 ? 1 + cm*1.6 : 0); st(R.byp.gain, cm > 0 ? 0 : 1);
+    st(R.chW.gain, v('chorus')*0.75); st(R.phW.gain, v('phaser')); st(R.phD.gain, 1 - v('phaser')*0.5);
+    R.apO.frequency.setTargetAtTime(bpm/60/2, t, 0.05); st(R.apG.gain, v('apan')*0.9);
+    st(R.wd.delayTime, v('width')*0.018);
+  };
+  return R;
 }
 const curves = {};
 function distCurve(a){
@@ -1314,6 +1365,7 @@ function distCurve(a){
 function applyVideoAfx(p, hit){
   const x = p.video && p.video._fx, af = p.afx || {}; if (!x) return;
   x.bf.frequency.value = af.filter > 0 ? 18000*Math.pow(0.01, af.filter) : 20000;
+  if (x.R) x.R.set(af);
   x.ws.curve = af.crush > 0 ? distCurve(af.crush) : null;
   const snd = p.silent ? 0 : 1;
   x.sd.gain.value = (af.delay || 0)*snd; x.sr.gain.value = (af.reverb || 0)*1.4*snd;
@@ -1481,10 +1533,10 @@ function videoChain(v){
   const dj = ctx.createBiquadFilter(), cueG = ctx.createGain(); dj.type = 'lowpass'; dj.frequency.value = 20000; dj.Q.value = 0.9; cueG.gain.value = 0;
   node.connect(bf); bf.connect(ws); ws.connect(dj); dj.connect(g); dj.connect(cueG); cueG.connect(cueBus);
   g.connect(cg); g.connect(fd); fd.connect(ffb); ffb.connect(fd); fd.connect(fwet); fwet.connect(cg); lfo.connect(lg); lg.connect(fd.delayTime);
-  cd.connect(cg.gain); cg.connect(pn); lfo.start();
+  const R = makeRack(); cd.connect(cg.gain); cg.connect(R.in); R.out.connect(pn); lfo.start();
   const vdry = ctx.createGain(), vduck = ctx.createGain(); vduck.gain.value = 0;
   pn.connect(vdry); vdry.connect(bus); pn.connect(vduck); vduck.connect(duckBus); pn.connect(sd); sd.connect(delay); pn.connect(sr); sr.connect(conv);
-  v._fx = {bf, ws, sd, sr, ffb, fwet, cg, co, cd, pn, vdry, vduck, dj, cueG};
+  v._fx = {bf, ws, sd, sr, ffb, fwet, cg, co, cd, pn, vdry, vduck, dj, cueG, R};
   return {node, g};
 }
 /* tempo del clip: se supone que un loop dura un número redondo de tiempos; nota: por autocorrelación en sonidos cortos */
@@ -2258,6 +2310,11 @@ const FXPRE = {
   'VHS': {afx:{crush:0.15, flanger:0.25}, vfx:{rgb:0.5, glitch:0.2}},
   'Sueño': {afx:{reverb:0.7, flanger:0.5}, vfx:{hue:0.3}, look:'waves'},
   'Cámara de seguridad': {afx:{filter:0.3}, vfx:{}, look:'track'},
+  'Radio vieja': {afx:{hpf:0.55, filter:0.35, crush:0.2, bits:0.25}, vfx:{}},
+  'Ancho y brillante': {afx:{chorus:0.45, width:0.7, air:0.5}, vfx:{}},
+  'Bombeo': {afx:{comp:0.75, duck:0.6, bass:0.35}, vfx:{}},
+  'Avión': {afx:{phaser:0.75, flanger:0.25, apan:0.4}, vfx:{hue:0.2}},
+  'Cassette': {afx:{bits:0.3, chorus:0.25, filter:0.25, comp:0.4}, vfx:{rgb:0.2}},
   'Limpio': {afx:{}, vfx:{}, look:''}
 };
 let userPre = {}; try { userPre = JSON.parse(localStorage.getItem('mm-presets') || '{}') || {}; } catch (e) {}
@@ -3721,7 +3778,7 @@ $('#rev').addEventListener('click', () => { const p = pads[sel]; pushUndo(); p.r
 ['#padPitch', '#padPan', '#padGate'].forEach(q => knobify($(q)));
 $('#padPitch').dataset.auto = 'pitch'; $('#padPan').dataset.auto = 'pan';
 $('#padGateRate').addEventListener('change', e => { const p = pads[sel]; p.afx = p.afx || {}; p.afx.chopR = +e.target.value; applyVideoAfx(p); });
-const PFX = [['v','glitch','Glitch'],['v','rgb','RGB'],['v','mirror','Espejo'],['v','pixel','Pixel'],['v','hue','Color'],['v','key','Quitar negro'],['v','bg','Sin fondo'],['v','scr','Codificado'],['a','filter','Filtro'],['a','delay','Delay'],['a','reverb','Reverb'],['a','crush','Distorsión'],['a','flanger','Flanger'],['a','chop','Gater'],['a','chopW','Ancho gater',0.5],['a','duck','Sidechain']];
+const PFX = [['v','glitch','Glitch'],['v','rgb','RGB'],['v','mirror','Espejo'],['v','pixel','Pixel'],['v','hue','Color'],['v','key','Quitar negro'],['v','bg','Sin fondo'],['v','scr','Codificado'],['a','filter','Filtro'],['a','delay','Delay'],['a','reverb','Reverb'],['a','crush','Distorsión'],['a','flanger','Flanger'],['a','chop','Gater'],['a','chopW','Ancho gater',0.5],['a','duck','Sidechain'],['a','hpf','Pasa altos'],['a','bass','Graves'],['a','air','Brillo'],['a','bits','Bits'],['a','comp','Compresor'],['a','chorus','Chorus'],['a','phaser','Phaser'],['a','apan','Auto-pan'],['a','width','Estéreo']];
 PFX.forEach(x => {
   const lab = document.createElement('label'); lab.className = 'kf';
   const sp = document.createElement('span'); sp.textContent = x[2];

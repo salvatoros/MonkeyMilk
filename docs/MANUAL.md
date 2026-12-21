@@ -162,7 +162,7 @@ En el pad elegido, el menú **Sugerir que pegue…** escribe una **Melodía**, *
 - **Texto** encima del video, con estilos animados, a tiempo con el sonido.
 - **Al cambiar patrón:** transición de imagen.
 - **Efectos de video:** Glitch, RGB, Espejo, Pixel, Feedback, Color, Glow y Codificado (como un canal de cable bloqueado), más *Sin fondo* por pad. El botón **Audio** hace que el efecto se mueva con el volumen de lo que suena.
-- **Efectos de audio:** Filtro, Delay, Reverb y Distorsión.
+- **Efectos de audio** (generales y por pad), inspirados en los que trae FL Studio: Filtro, Delay (las repeticiones pierden agudos), Reverb (estéreo con pre‑retardo), Distorsión, **Pasa altos**, **Graves**, **Brillo**, **Bits**, **Compresor**, **Chorus**, **Phaser**, **Auto‑pan** (a tiempo con el tema) y **Estéreo**. Por pad también hay Flanger, Gater y Sidechain. Los presets incluyen Radio vieja, Ancho y brillante, Bombeo, Avión y Cassette.
 - **Encuadrar** mueve y acerca el video del pad elegido: arrastra, usa la rueda, y doble clic para centrar. El formato del video puede ser 16:9, 9:16 (móvil), 1:1 o 4:5.
 - **Escenario** abre una ventana solo con la imagen, para un proyector o una segunda pantalla.
 

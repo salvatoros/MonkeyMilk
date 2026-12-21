@@ -4,6 +4,10 @@ Las versiones también se ven dentro del programa, en el pie de página.
 
 ## v1.8 · 21 dic 2026
 
+**Efectos más ricos**, inspirados en los que trae FL Studio: Pasa altos, Graves, Brillo, Bits, Compresor, Chorus, Phaser, Auto‑pan y Estéreo, generales y por pad. La reverb es estéreo con pre‑retardo, las repeticiones del delay pierden agudos y hay cinco presets nuevos.
+
+**Diseño estilo Suno** con relieve solo donde suma: pads de goma, perillas con tapa y botones de transporte de plástico.
+
 **Samplear de YouTube**
 - **Grabar en cortes**, como en una MPC: YouTube suena seguido dentro del pad elegido y cada pad que tocas marca dónde empieza su corte. Se termina con la barra espaciadora, con un botón de la Mikro (se aprende una vez) o con *Terminar*.
 - El título, el canal, los botones y el logo de YouTube quedan fuera de la grabación.
