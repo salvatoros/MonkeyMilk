@@ -665,8 +665,10 @@ input[type=range]{accent-color:#c2c2c1}
 .panel::-webkit-scrollbar{display:none}
 .box.panel,.panel{scrollbar-width:none !important}
 /* presets en una sola fila */
-#fxPre{flex:1 1 auto;min-width:0}
-#fxPreName{width:96px !important;flex:0 1 96px}
+.row:has(> #fxPre){flex-wrap:nowrap;gap:6px}
+#fxPre{flex:0 1 150px;min-width:0}
+#fxPreName{width:auto !important;flex:1 1 60px;min-width:0}
+#fxPreSave,#fxPreDel{flex:none;white-space:nowrap}
 </style>
 
 <header class="top">
