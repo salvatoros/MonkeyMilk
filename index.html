@@ -740,7 +740,7 @@ body:has(#rack:not([hidden])) #drawerTab{display:none}
           <button class="btn" id="slApply">Repartir en pads</button>
           <button class="btn" id="slClose">Cerrar</button>
         </div>
-        <p class="note">Las líneas verdes marcan cada corte: arrástralas para moverlas, toca la onda para poner una y toca una línea para quitarla. Arrastra los bordes blancos para recortar el inicio o el final. Guardar dentro del pad los deja como pads internos; Repartir los pone en los pads siguientes.</p>
+        <p class="note">Las líneas verdes marcan cada corte: arrástralas para moverlas, toca la onda para poner una y toca una línea para quitarla. Arrastra los bordes blancos para recortar el inicio o el final: al moverlos oyes justo lo que queda. Guardar dentro del pad los deja como pads internos; Repartir los pone en los pads siguientes.</p>
       </div>
       <label class="f">Nombre <input id="padNameIn" type="text" maxlength="24" placeholder="Nombre del clip" aria-label="Nombre del clip"></label>
       <label class="f">Volumen <input id="padVol" type="range" min="0" max="1.2" step="0.01"></label>
@@ -3744,7 +3744,7 @@ function drawWave(){
   x.fillStyle = '#a6e22e'; x.font = '11px sans-serif';
   cs.forEach((c, k) => { const px = Math.round(c[0]/sl.dur*w); if (k) x.fillRect(px - 1, 0, 2, h); x.fillText(String(k + 1), px + 5, 12); });
   x.fillStyle = '#ededed'; [ax, bx].forEach((px, k) => { px = clamp(px, 2, w - 2); x.fillRect(px - 2, 0, 4, h); x.fillRect(k ? px - 9 : px, h/2 - 12, 9, 24); });
-  $('#slInfo').textContent = cs.length + (cs.length === 1 ? ' corte · ' : ' cortes · ') + (sl.tB - sl.tA).toFixed(2) + ' s';
+  $('#slInfo').textContent = cs.length + (cs.length === 1 ? ' corte · ' : ' cortes · ') + (sl.tB - sl.tA).toFixed(2) + ' s · de ' + sl.tA.toFixed(2) + ' a ' + sl.tB.toFixed(2);
 }
 function calcMarks(){
   const maxN = NPAD, eq = $('#slMode').value === 'eq' || !sl.buf;
@@ -3801,14 +3801,15 @@ async function applySlices(){
   toast(n + ' cortes en los pads ' + (first + 1) + ' a ' + (first + n) + '.');
 }
 $('#slice').addEventListener('click', () => { if (!$('#slicer').hidden){ $('#slicer').hidden = true; return; } openSlicer(); });
-$('#slClose').addEventListener('click', () => { $('#slicer').hidden = true; });
+$('#slClose').addEventListener('click', () => { slStop(); $('#slicer').hidden = true; });
 $('#slApply').addEventListener('click', () => held(applySlices));
 $('#slInside').addEventListener('click', () => {
   if (!sl) return;
   pushUndo();
   const p = pads[sl.pad], total = sl.dur, m = slCuts();
+  slStop(); p.start = sl.tA/total; p.end = Math.min(1, sl.tB/total);
   p.subs = m.map(c => ({start: c[0]/total, end: Math.min(1, c[1]/total)}));
-  $('#slicer').hidden = true; paintPad(sl.pad); paintPanel();
+  $('#slicer').hidden = true; paintPad(sl.pad); paintPanel(); save();
   toast(m.length + ' cortes guardados dentro del pad ' + (sl.pad + 1) + '. Tócalo para entrar.');
 });
 /* cortes al azar: una frase hecha con pocos cortes del mismo pad, todos en su tono original, y una perilla de intensidad.
@@ -3990,9 +3991,33 @@ $('#bankExit').addEventListener('click', closeBank);
 $('#slTrim').addEventListener('click', () => {
   if (!sl) return;
   pushUndo();
-  const p = pads[sl.pad]; p.start = sl.tA/sl.dur; p.end = Math.min(1, sl.tB/sl.dur);
-  $('#slicer').hidden = true; paintPanel(); toast('Clip recortado: suena solo el tramo elegido.');
+  slStop();
+  const p = pads[sl.pad], a = sl.tA/sl.dur, b = Math.min(1, sl.tB/sl.dur); p.start = a; p.end = b;
+  /* si el pad ya tenía cortes dentro, también quedan dentro del tramo nuevo */
+  if (p.subs && p.subs.length){
+    const q = p.subs.map(c => ({start:Math.max(c.start, a), end:Math.min(c.end, b)})).filter(c => c.end - c.start > 0.005);
+    p.subs = q.length ? q : null;
+  }
+  $('#slicer').hidden = true; paintPad(sl.pad); paintPanel(); save();
+  toast('Clip recortado: suena solo el tramo elegido' + (p.subs ? ', también dentro de sus cortes.' : '.'));
 });
+/* pre-escucha al mover: el inicio suena desde ahí hacia adelante, el final suena lo que queda justo antes de él */
+let slSrc = null, slLast = 0, slPrevT = -1;
+function slStop(){ if (slSrc){ try { slSrc.stop(); } catch (e) {} slSrc = null; } }
+function slHear(kind, t, force){
+  if (!sl || !ctx) return;
+  const now = performance.now();
+  if (!force && (now - slLast < 140 || Math.abs(t - slPrevT) < 0.02)) return;
+  slLast = now; slPrevT = t;
+  const p = pads[sl.pad], len = 0.7, a = kind === 'b' ? Math.max(sl.tA, t - len) : t, b = kind === 'b' ? t : Math.min(sl.tB, t + len);
+  if (p.kind === 'video' && p.video && p.video.paused){ try { p.video.currentTime = kind === 'b' ? Math.max(0, t - 0.04) : t; } catch (e) {} }
+  if (!sl.buf || b - a < 0.02) return;
+  slStop();
+  const s = ctx.createBufferSource(), g = ctx.createGain(), T = ctx.currentTime;
+  s.buffer = sl.buf; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(0.9, T + 0.01);
+  g.gain.setValueAtTime(0.9, T + Math.max(0.01, b - a - 0.03)); g.gain.linearRampToValueAtTime(0, T + (b - a));
+  s.connect(g); g.connect(mgain || ctx.destination); s.start(T, a, b - a); slSrc = s;
+}
 /* onda: arrastrar los bordes blancos recorta; las líneas verdes se arrastran, se ponen con un toque y se quitan con otro */
 let slDrag = null;
 const waveT = e => { const r = $('#wave').getBoundingClientRect(); return {t: clamp((e.clientX - r.left)/r.width, 0, 1)*sl.dur, tol: 9/r.width*sl.dur}; };
@@ -4020,12 +4045,13 @@ $('#wave').addEventListener('pointermove', e => {
   if (Math.abs(e.clientX - d.x0) > 2) d.moved = true;
   if (!d.moved) return;
   const t = waveT(e).t;
-  if (d.kind === 'a') sl.tA = clamp(t, 0, sl.tB - 0.05);
-  else if (d.kind === 'b') sl.tB = clamp(t, sl.tA + 0.05, sl.dur);
-  else { const m = sl.marks; m[d.k] = clamp(t, m[d.k - 1] + 0.01, (d.k + 1 < m.length ? m[d.k + 1] : sl.dur) - 0.01); }
+  if (d.kind === 'a'){ sl.tA = clamp(t, 0, sl.tB - 0.05); slHear('a', sl.tA); }
+  else if (d.kind === 'b'){ sl.tB = clamp(t, sl.tA + 0.05, sl.dur); slHear('b', sl.tB); }
+  else { const m = sl.marks; m[d.k] = clamp(t, m[d.k - 1] + 0.01, (d.k + 1 < m.length ? m[d.k + 1] : sl.dur) - 0.01); slHear('a', m[d.k]); }
   drawWave();
 });
-const waveEnd = () => { const d = slDrag; slDrag = null; if (d && d.kind === 'mark' && !d.moved && !d.made){ sl.marks.splice(d.k, 1); drawWave(); } };
+const waveEnd = () => { const d = slDrag; slDrag = null; if (d && d.kind === 'mark' && !d.moved && !d.made){ sl.marks.splice(d.k, 1); drawWave(); }
+  else if (d && d.moved) slHear(d.kind === 'b' ? 'b' : 'a', d.kind === 'a' ? sl.tA : d.kind === 'b' ? sl.tB : sl.marks[d.k], true); };
 $('#wave').addEventListener('pointerup', waveEnd); $('#wave').addEventListener('pointercancel', waveEnd);
 
 /* proyectos: se guardan con sus clips en este navegador, o como archivo .golpe */
