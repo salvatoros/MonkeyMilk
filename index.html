@@ -3820,7 +3820,7 @@ $('#slInside').addEventListener('click', () => {
   const p = pads[sl.pad], total = sl.dur, m = slCuts();
   slStop(); p.start = sl.tA/total; p.end = Math.min(1, sl.tB/total);
   p.subs = m.map(c => ({start: c[0]/total, end: Math.min(1, c[1]/total)}));
-  parkVideo(p); $('#slicer').hidden = true; paintPad(sl.pad); paintPanel(); save();
+  parkVideo(p); $('#slicer').hidden = true; setTimeout(() => cleanCut(sl.pad), 0); paintPad(sl.pad); paintPanel(); save();
   toast(m.length + ' cortes guardados dentro del pad ' + (sl.pad + 1) + '. Tócalo para entrar.');
 });
 /* cortes al azar: una frase hecha con pocos cortes del mismo pad, todos en su tono original, y una perilla de intensidad.
@@ -4011,7 +4011,50 @@ $('#slTrim').addEventListener('click', () => {
   }
   $('#slicer').hidden = true; parkVideo(p); paintPad(sl.pad); paintPanel(); save();
   toast('Clip recortado: suena solo el tramo elegido' + (p.subs ? ', también dentro de sus cortes.' : '.'));
+  cleanCut(sl.pad);
 });
+/* video grabado (webm de YouTube aquí, pestaña o cámara): casi no trae fotogramas clave, así que no puede saltar
+   al inicio del recorte y la imagen arranca desde el principio aunque el sonido vaya bien. Al recortarlo se vuelve
+   a grabar solo el tramo elegido, con fotogramas clave, y el pad pasa a usar ese tramo. El original queda en Clips */
+let cleaning = -1;
+async function cleanCut(i){
+  const p = pads[i];
+  if (cleaning >= 0 || !p || p.kind !== 'video' || !p.file || !p.url || !p.dur) return;
+  if (!/webm/i.test(p.file.type || '') && !/\.webm$/i.test(p.file.name || '')) return;
+  const a = p.start || 0, b = p.end || 1, d = p.dur, len = (b - a)*d;
+  if (a < 0.002 && b > 0.998) return;
+  if (len > 90){ toast('El tramo es muy largo para prepararlo. Recórtalo a menos de 90 s para que la imagen empiece donde cortaste.'); return; }
+  if (!window.MediaRecorder || !HTMLMediaElement.prototype.captureStream) return;
+  cleaning = i; const old = p.file, keep = Object.assign({}, p), was = Math.ceil(len);
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+  try {
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('video')); v.src = p.url; });
+    await new Promise(res => { v.onseeked = res; v.currentTime = a*d; setTimeout(res, 8000); });
+    toast('Preparando la imagen del recorte… ' + was + ' s');
+    const st = v.captureStream(), type = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+    const r = new MediaRecorder(st, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250} : {videoKeyFrameIntervalDuration:250}), ch = [];
+    r.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
+    const done = new Promise(res => { r.onstop = res; });
+    r.start(250); await v.play();
+    await new Promise(res => { const t = setInterval(() => { if (v.ended || v.currentTime >= b*d - 0.01 || pads[i].file !== old){ clearInterval(t); res(); } }, 10); });
+    r.stop(); v.pause(); await done;
+    const sig = o => JSON.stringify([o.start, o.end, o.subs]);
+    if (pads[i].file !== old || !ch.length || sig(pads[i]) !== sig(keep)){ cleaning = -1; if (pads[i].file === old) setTimeout(() => cleanCut(i), 50); return; }
+    const nf = new File([new Blob(ch, {type:'video/webm'})], (keep.name || 'Clip') + ' recorte.webm', {type:'video/webm'});
+    if (keep.crop) keepCrop(nf, keep.crop);
+    await loadFile(i, nf, len);
+    const q = pads[i]; if (q.kind !== 'video'){ cleaning = -1; return; }
+    OWN_CMP.forEach(k => { if (!['start','end','subs','link','lseg','cbpm','sync'].includes(k)) q[k] = keep[k]; });
+    q.cbpm = keep.cbpm; q.sync = keep.sync; q.start = 0; q.end = 1;
+    const m = x => clamp((x - a)/(b - a), 0, 1);
+    q.subs = keep.subs ? keep.subs.map(c => ({start:m(c.start), end:m(c.end)})).filter(c => c.end - c.start > 0.003) : null; if (q.subs && !q.subs.length) q.subs = null;
+    pads.forEach((o, j) => { if (j !== i && o.link === i && o.lseg) o.lseg = [m(o.lseg[0]), m(o.lseg[1])]; });
+    parkVideo(q); paintPad(i); if (i === sel) paintPanel(); save();
+    toast('Listo: la imagen empieza donde cortaste. El clip completo sigue en Clips.');
+  } catch (e) { toast('No pude preparar la imagen del recorte. El sonido sí queda recortado.'); }
+  try { v.removeAttribute('src'); v.load(); } catch (e) {}
+  cleaning = -1;
+}
 /* pre-escucha al mover: el inicio suena desde ahí hacia adelante, el final suena lo que queda justo antes de él */
 let slSrc = null, slLast = 0, slPrevT = -1;
 function slStop(){ if (slSrc){ try { slSrc.stop(); } catch (e) {} slSrc = null; } }
@@ -4454,7 +4497,8 @@ function holdStart(i, force){
   let r;
   /* se graba la pestaña entera y el recorte se aplica al mostrar: así la imagen no se congela aunque esta pestaña quede detrás */
   const stream = capStream, cr = cropRect ? {x:cropRect.x, y:cropRect.y, w:cropRect.w, h:cropRect.h} : null; recCv = null;
-  try { r = new MediaRecorder(stream, type ? {mimeType:type, videoBitsPerSecond:6000000} : {}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return false; }
+  /* fotogramas clave cada cuarto de segundo: sin ellos el video no puede saltar al inicio del recorte y arranca desde el principio */
+  try { r = new MediaRecorder(stream, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250} : {videoKeyFrameIntervalDuration:250}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return false; }
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const dur = (performance.now() - recT0)/1000;
