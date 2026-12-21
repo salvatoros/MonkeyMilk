@@ -14,3 +14,6 @@ En GitHub: Settings → Pages → rama `main`, carpeta raíz. Queda en `https://
 
 - Usar en Chrome de escritorio: la Maschine Mikro (Web MIDI) y la captura de pestaña necesitan una página https.
 - Los sonidos incluidos vienen de la librería VCSL (CC0).
+
+
+Interfaz revisada con [unslop](https://github.com/heydamir/unslop) de Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.

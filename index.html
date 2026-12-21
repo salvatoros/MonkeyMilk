@@ -446,6 +446,85 @@ body.djon{padding-bottom:196px}
 .ppeek .thumbs span{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .patren{position:fixed;z-index:41;display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:linear-gradient(180deg,#1d1d22,#141417);border:1px solid #3a3a42;border-left:4px solid var(--c);box-shadow:0 14px 38px rgba(0,0,0,.65)}
 .patren span{font-size:12px;font-weight:700;white-space:nowrap}.patren input{width:150px}
+
+/* ===== unslop (método de Damir Sokolovsky, @heydamir, CC BY 4.0) =====
+   Dirección: táctil, nocturno, un poco sucio. Mundo: cabina de VJ y aparatos de estudio.
+   El color vive en la pantalla de video y en los pads iluminados; todo lo demás es grafito callado con un solo acento verde ácido, el del mono. */
+:root{
+  --deep:#0f0f10; --bg:#141415; --panel:#19191b; --raise:#232325; --sunk:#101011;
+  --line:#2a2a2d; --line2:#38383c;
+  --fg:#ededed; --dim:#a1a1a6; --mute:#85858b;
+  --hot:#a6e22e; --hot-ink:#121a03; --hot-soft:color-mix(in oklab,var(--hot) 14%,var(--raise));
+  --rec:#e5484d; --ok:#4cc38a;
+  --r-s:4px; --r-c:6px; --r-card:12px; --r-pop:10px;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+}
+body{background:var(--bg);font-size:12px}
+.top{background:var(--deep);box-shadow:none;border-bottom:2px solid var(--pc)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:none;padding:8px;gap:8px}
+.stage,.stageslot{border-radius:8px}
+/* títulos de sección: frase normal, sin mayúsculas espaciadas ni barras decorativas */
+h2{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--dim);margin:0}
+h2::before{content:none}
+.deck h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dc);margin-right:8px;vertical-align:1px}
+.pname{font-size:16px;font-weight:500}
+.mark,.tb .mark{font-weight:600;letter-spacing:0}
+.mark .ver{color:var(--mute);border-color:var(--line2)}
+.hint{text-transform:none;letter-spacing:0;font-size:12px;color:var(--mute)}
+.pad .k,.pmenu h3,.ppeek h3,.patren span,.pchip,.djmix .ends{text-transform:none;letter-spacing:0;font-weight:500}
+.pmenu h3{font-size:11px;color:var(--mute)}
+/* botones: superficie con línea fina; activo = paso de superficie con el acento en el texto */
+.btn{font-size:12px;font-weight:500;padding:4px 8px;border-radius:var(--r-c);border:1px solid var(--line2);background:var(--raise);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);color:var(--fg);transition:background-color .14s var(--ease),border-color .14s var(--ease),color .14s var(--ease)}
+.btn:hover:not(:disabled){border-color:color-mix(in oklab,var(--fg) 26%,var(--raise));background:color-mix(in oklab,var(--fg) 4%,var(--raise))}
+.btn.on{background:var(--hot-soft);border-color:color-mix(in oklab,var(--hot) 55%,var(--raise));color:var(--hot);box-shadow:none}
+.btn.rec.on{background:var(--rec);border-color:var(--rec);color:#fff;box-shadow:none}
+.btn.sm{font-size:11px;padding:4px 8px}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid color-mix(in oklab,var(--hot) 70%,transparent);outline-offset:1px}
+.btn:active:not(:disabled){transform:scale(.98)}
+/* acciones principales: blanco hueso con texto oscuro (una por zona) */
+.btn.pri{background:#e6e6e3;border-color:#e6e6e3;color:#141415}
+.btn.pri:hover:not(:disabled){background:#f4f4f2;border-color:#f4f4f2}
+.ptabs .btn.on{background:var(--panel);color:var(--fg);border-color:var(--line2);box-shadow:inset 0 -2px 0 var(--hot)}
+select,input[type=text],input[type=number]{background:var(--sunk);border:1px solid var(--line);border-radius:var(--r-c);color:var(--fg)}
+select:hover,input[type=text]:hover{border-color:var(--line2)}
+.chip{border-radius:var(--r-c);border-color:var(--line);color:var(--mute)}
+.chip.ok{color:var(--hot);border-color:color-mix(in oklab,var(--hot) 45%,var(--line))}
+/* deslizadores neutros: el color queda para lo que importa */
+input[type=range]{accent-color:#c9c9cc}
+#mvol{accent-color:var(--hot)}
+/* LCD del tempo: el único número con acento, sin resplandor */
+#bpm,#sig{color:var(--hot);background:#0a0a0a;border-color:#000;box-shadow:none}
+/* pads: la luz del patrón es el detalle propio, como en la Mikro */
+.pad{border-radius:8px;border-color:var(--line)}
+.pad.empty{border-color:var(--line);border-style:dashed}
+.pad.sel{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.pad .n{color:var(--mute)}
+.pb{border-radius:var(--r-s);border-color:var(--line2)}
+.step{border-radius:var(--r-s);border-color:var(--line)}
+.step.ph{outline-color:var(--fg)}
+.pbtn{border-radius:var(--r-c)}
+.pad.drop,.pad.target{outline-color:var(--hot);border-color:var(--hot)}
+.stage.framing{outline-color:var(--hot)}
+/* ventanas flotantes: superficie elevada, línea fina y una sombra neutra */
+.pmenu,.ppeek,.patren,.ytwin,.credwin,.sepbox,.menu{background:var(--raise);border:1px solid var(--line2);border-radius:var(--r-pop);box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.deck,.djmix{background:var(--panel);border-color:var(--line);border-radius:var(--r-card);box-shadow:none}
+.djdock{background:var(--deep);box-shadow:none;border-top:1px solid var(--line)}
+.ynote{background:rgba(0,0,0,.72)}
+.sepbox i b{background:var(--hot)}
+::selection{background:color-mix(in oklab,var(--hot) 45%,transparent);color:var(--fg)}
+input{caret-color:var(--hot)}
+.note,.steplabel{color:var(--mute)}
+/* efectos: dos columnas para que la lista no obligue a bajar */
+.fx{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.fxc .btn:first-child{min-width:0;flex:0 0 92px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.fxc .row .btn:not(:first-child){padding-inline:6px}
+/* los botones sobre el video van sólidos para leerse sobre cualquier imagen */
+.stagebar{opacity:1}
+/* los patrones conservan su color: es información, no adorno */
+.pbtn.on{background:var(--c);border-color:var(--c);color:#17161a}
+.top .pbtn:not(.on),#pats .pbtn:not(.on),#rackPats .pbtn:not(.on){background:var(--raise)}
+.fxc .row{flex:0 0 auto}
+.fxc input[type=range]{flex:1;min-width:0}
 </style>
 
 <header class="top">
@@ -471,8 +550,8 @@ body.djon{padding-bottom:196px}
     </div>
     <div class="tr">
     <span class="grp">
-      <input id="projName" type="text" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto" maxlength="60">
-      <button class="btn on" id="projSave">Guardar</button>
+      <input id="projName" type="text" placeholder="Proyecto" aria-label="Nombre del proyecto" maxlength="60">
+      <button class="btn pri" id="projSave">Guardar</button>
       <select id="projList" aria-label="Abrir proyecto"></select>
       <button class="btn" id="projNew">Nuevo</button>
       <button class="btn" id="projExport" aria-label="Bajar proyecto a un archivo">Bajar</button>
@@ -537,12 +616,12 @@ body.djon{padding-bottom:196px}
       </div>
       <div class="sepbox" id="sepBox" hidden role="status" aria-live="polite"><span id="sepTxt">Separando…</span><i><b id="sepBar"></b></i><button class="btn sm" id="sepStop">Cancelar</button></div>
 <div class="credwin" id="credWin" hidden role="dialog" aria-label="Créditos de los clips">
-  <div class="crhead"><b>Créditos de los clips</b><span class="dim" id="credCount"></span><button class="btn sm" id="credAdd">Añadir link</button><button class="btn sm on" id="credCopy">Copiar todo</button><button class="btn sm" id="credClose" aria-label="Cerrar">✕</button></div>
+  <div class="crhead"><b>Créditos de los clips</b><span class="dim" id="credCount"></span><button class="btn sm" id="credAdd">Añadir link</button><button class="btn sm pri" id="credCopy">Copiar todo</button><button class="btn sm" id="credClose" aria-label="Cerrar">×</button></div>
   <div class="crlist" id="credList"></div>
   <textarea id="credText" readonly aria-label="Texto de créditos para copiar"></textarea>
 </div>
 <div class="ytwin" id="ytWin" hidden role="dialog" aria-label="YouTube dentro de MonkeyMilk">
-  <div class="ythead" id="ytHead"><input id="ytUrl" type="text" placeholder="Pega el link de YouTube" aria-label="Link de YouTube"><button class="btn sm" id="ytOpen">Abrir</button><button class="btn sm" id="ytCropBtn" title="Elige qué parte del video se graba, sin el título ni la barra">Recortar</button><button class="btn sm rec" id="ytRec" disabled>Grabar este video</button><button class="btn sm" id="ytClose" aria-label="Cerrar">✕</button></div>
+  <div class="ythead" id="ytHead"><input id="ytUrl" type="text" placeholder="Pega el link de YouTube" aria-label="Link de YouTube"><button class="btn sm" id="ytOpen">Abrir</button><button class="btn sm" id="ytCropBtn" title="Elige qué parte del video se graba, sin el título ni la barra">Recortar</button><button class="btn sm rec" id="ytRec" disabled>Grabar este video</button><button class="btn sm" id="ytClose" aria-label="Cerrar">×</button></div>
   <div class="ybody" id="ytBody"><div id="ytPlayer"></div><div class="ycrop" id="ytCropBox" aria-hidden="true"></div><div class="ycropui" id="ytCropUi" hidden></div><p class="ynote" id="ytNote">Pega un link y pulsa Abrir. Luego Grabar este video: al mantener un pad, el video arranca solo y se pausa al soltar.</p></div>
   <div class="yctl"><button class="btn sm" id="ytPlay" aria-label="Reproducir o pausar">▶</button><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="Posición del video"><span id="ytTime">0:00 / 0:00</span><button class="btn sm" id="ytCredBtn">Créditos</button></div>
 </div>
@@ -559,7 +638,7 @@ body.djon{padding-bottom:196px}
         <span class="row" id="pats"></span>
         <button class="btn" id="dup">Duplicar</button>
         <input id="patName" type="text" maxlength="14" placeholder="Nombre: Intro, Coro…" aria-label="Nombre del patrón" style="width:150px" title="También puedes hacer doble clic en el botón de un patrón para nombrarlo">
-        <button class="btn on" id="rackOpen">Abrir secuenciador</button>
+        <button class="btn pri" id="rackOpen">Abrir secuenciador</button>
         <button class="btn" id="clear">Borrar patrón</button>
       </div>
       <div class="steplabel">Pasos de <b id="stepName"></b></div>
@@ -581,7 +660,7 @@ body.djon{padding-bottom:196px}
     <section class="box panel">
       <div class="row"><h2 class="pname" id="pName"></h2><span class="chip" id="pKind"></span></div>
       <div class="row">
-        <button class="btn on" id="load">Cargar clip</button>
+        <button class="btn pri" id="load">Cargar clip</button>
         <button class="btn" id="libBtn">Sonidos</button>
         <button class="btn" id="clipBtn" aria-expanded="false">Clips usados</button>
         <button class="btn" id="camBtn">Cámara</button>
@@ -605,15 +684,15 @@ body.djon{padding-bottom:196px}
         <button class="btn" id="diagBtn">Diagnóstico</button>
       </div>
       <div class="menu" id="clipMenu" hidden></div>
-      <div class="slicer" id="diag" hidden><textarea id="diagTxt" readonly rows="9" aria-label="Diagnóstico del pad" style="width:100%;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;resize:vertical"></textarea><div class="row"><button class="btn on" id="diagCopy">Copiar</button><button class="btn" id="diagRef">Actualizar</button><button class="btn" id="diagClose">Cerrar</button></div></div>
+      <div class="slicer" id="diag" hidden><textarea id="diagTxt" readonly rows="9" aria-label="Diagnóstico del pad" style="width:100%;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;resize:vertical"></textarea><div class="row"><button class="btn pri" id="diagCopy">Copiar</button><button class="btn" id="diagRef">Actualizar</button><button class="btn" id="diagClose">Cerrar</button></div></div>
       <div class="slicer" id="lib" hidden>
         <div class="row">
           <select id="kitSel" aria-label="Set de sonidos"></select>
-          <button class="btn on" id="kitLoad">Cargar set en los 16 pads</button>
+          <button class="btn pri" id="kitLoad">Cargar set en los 16 pads</button>
         </div>
         <div class="row">
           <select id="libSel" aria-label="Sonido de la librería"></select>
-          <button class="btn on" id="libLoad">Cargar en este pad</button>
+          <button class="btn pri" id="libLoad">Cargar en este pad</button>
         </div>
         <div class="row">
           <select id="libScale" aria-label="Escala"><option value="may">Escala mayor</option><option value="men">Escala menor</option><option value="pen">Pentatónica</option></select>
@@ -621,7 +700,7 @@ body.djon{padding-bottom:196px}
         </div>
         <div class="row">
           <select id="synSel" aria-label="Sinte incorporado"></select>
-          <button class="btn on" id="synLoad">Cargar sinte en este pad</button>
+          <button class="btn pri" id="synLoad">Cargar sinte en este pad</button>
         </div>
         <p class="note">Sonidos de la librería VCSL, de uso libre (CC0). Repartir notas pone el instrumento afinado en los pads, desde el elegido en adelante.</p>
       </div>
@@ -634,7 +713,7 @@ body.djon{padding-bottom:196px}
           <span class="chip" id="slInfo"></span>
         </div>
         <div class="row">
-          <button class="btn on" id="slInside">Guardar dentro del pad</button>
+          <button class="btn pri" id="slInside">Guardar dentro del pad</button>
           <button class="btn" id="slTrim">Solo recortar</button>
           <button class="btn" id="slApply">Repartir en pads</button>
           <button class="btn" id="slClose">Cerrar</button>
@@ -689,7 +768,7 @@ body.djon{padding-bottom:196px}
       <button class="btn" id="beatNext" aria-label="Ritmo siguiente">Siguiente</button>
     </span>
     <button class="btn" id="rackAll">Ver todos los pads</button>
-    <button class="btn on" id="rackClose">Cerrar</button>
+    <button class="btn pri" id="rackClose">Cerrar</button>
   </div>
   <div class="row racktools">
     <label class="lab">Rejilla <select id="gridSel" aria-label="Rejilla"><option value="4">1/4</option><option value="2">1/8</option><option value="1" selected>1/16</option></select></label>
