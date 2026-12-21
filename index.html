@@ -4338,7 +4338,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (tag === 'INPUT' && (e.target.type === 'number' || e.target.type === 'text')) return;
   if (tag === 'SELECT') return;
-  if (e.code === 'Space'){ e.preventDefault(); togglePlay(); return; }
+  if (e.code === 'Space'){ e.preventDefault(); if (cutRec){ cutsStop(); return; } togglePlay(); return; }
   const i = KEYS.indexOf(e.key.toLowerCase());
   if (e.key === 'Escape' && bank >= 0){ closeBank(); return; }
   if (e.key === 'Escape' && !rackEl.hidden){ closeRack(); return; }
@@ -4533,7 +4533,8 @@ const nSubs = p => p.subs ? p.subs.filter(Boolean).length : 0;
 function tidySubs(a, min){ const q = a.map(c => c && c.end - c.start > min ? c : null); while (q.length && !q[q.length - 1]) q.pop(); return q.some(Boolean) ? q : null; }
 /* grabar en cortes, como en una MPC: YouTube suena seguido y todo se graba dentro del pad elegido.
    Cada pad que tocas marca dónde empieza su corte, y el corte dura hasta que tocas el siguiente */
-let cutRec = null;
+let cutRec = null, endLearn = false, endKey = '';
+try { endKey = localStorage.getItem('mm-endkey') || ''; } catch (e) {}
 function cutMark(i){
   const c = cutRec; if (!c) return;
   if (!c.on){ toast('Espera: arranca en un momento.'); return; }
@@ -4557,7 +4558,7 @@ async function cutsRecord(){
   const PRE = 1.8, target = Math.max(t0, PRE);
   try { ytP.seekTo(Math.max(0, target - PRE), true); } catch (e) {}
   ytBegin();
-  const go = () => { if (cutRec !== c || c.on) return; clearTimeout(c.wait); r.start(250); c.t0 = performance.now(); c.on = true; c.yt0 = target; ytPaint(); toast('Grabando en el pad ' + (i + 1) + '. Toca pads para marcar cortes; pulsa Terminar al final.'); };
+  const go = () => { if (cutRec !== c || c.on) return; clearTimeout(c.wait); r.start(250); c.t0 = performance.now(); c.on = true; c.yt0 = target; ytPaint(); toast('Grabando en el pad ' + (i + 1) + '. Toca pads para marcar cortes; termina con la barra espaciadora' + (endKey ? ' o el Stop de la Mikro.' : '.')); };
   c.wait = setTimeout(go, 5000);
   const poll = () => { if (cutRec !== c || c.on) return; let s2 = -1, ct = 0; try { s2 = ytP.getPlayerState(); ct = ytP.getCurrentTime() || 0; } catch (e) {} if (s2 === 1 && ct >= target - 0.03) go(); else setTimeout(poll, 15); };
   poll();
@@ -4636,6 +4637,11 @@ function onMidi(e){
   const d = e.data; if (!d || d.length < 3) return;
   { const c = $('#midiTxt'), kind = (d[0] & 0xf0) === 0x90 && d[2] ? 'nota' : (d[0] & 0xf0) === 0xb0 ? 'control' : 'otro'; if (kind !== 'otro'){ c.textContent = 'Llega MIDI: ' + kind + ' ' + d[1]; c.title = c.textContent; c.classList.add('ok'); } }
   const cmd = d[0] & 0xf0;
+  /* botón de la Mikro para terminar la grabación en cortes: se aprende una vez y luego para justo a tiempo */
+  const mk = cmd === 0xb0 && d[2] > 0 ? 'c' + d[1] : cmd === 0x90 && d[2] > 0 ? 'n' + d[1] : '';
+  if (mk && endLearn){ endLearn = false; endKey = mk; try { localStorage.setItem('mm-endkey', mk); } catch (e) {} toast('Listo: ese botón de la Mikro termina la grabación en cortes.'); return; }
+  if (mk && cutRec && mk === endKey){ cutsStop(); return; }
+  if (cmd === 0xb0 && endKey === 'c' + d[1]) return;
   if (cmd === 0xb0){ onCC(d[1], d[2]); return; }
   if (cmd !== 0x90 && cmd !== 0x80) return;
   const down = cmd === 0x90 && d[2] > 0;
@@ -4929,7 +4935,9 @@ function mikroMenu(x, y){
   ctxMenu(x, y, 'Mikro', (add, hr) => {
     add(hidDev ? 'Apagar luces RGB' : 'Luces RGB con el color de cada pad (experimental)', hidLights);
     add('Calibrar pads', () => $('#calib').click());
+    add(endKey ? 'Cambiar el botón que termina los cortes' : 'Elegir el botón que termina los cortes (Stop)', () => { if (!midi) connectMidi(); endLearn = true; toast('Pulsa ahora el botón Stop de la Mikro.'); });
     hr();
+    add('Olvidar el botón de terminar cortes', () => { endKey = ''; try { localStorage.removeItem('mm-endkey'); } catch (e) {} toast('Ya no hay botón de la Mikro para terminar: usa la barra espaciadora.'); }, !endKey);
     add('Olvidar perillas asignadas', () => { extra.cc = {}; save(); toast('Perillas de la Mikro desasignadas.'); }, !Object.keys(extra.cc).length);
     add('Olvidar la calibración de pads', () => { Object.keys(noteMap).forEach(k => delete noteMap[k]); save(); toast('Calibración borrada: vuelve el orden de fábrica.'); }, !Object.keys(noteMap).length);
   });
