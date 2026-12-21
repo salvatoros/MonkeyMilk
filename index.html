@@ -150,7 +150,7 @@ input[type=text]{font:inherit;font-size:14px;color:var(--fg);background:var(--ra
 }
 .stageslot .stage.float{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;width:min(440px,70vw);height:auto;aspect-ratio:16/9;z-index:25;box-shadow:0 10px 34px rgba(0,0,0,.65)}
 .stage.cropping{cursor:crosshair}
-.cropbox{position:absolute;z-index:2;border:2px solid var(--hot);background:rgba(255,178,62,.14);pointer-events:none}
+.cropbox{position:absolute;z-index:2;border:2px solid var(--hot);background:color-mix(in oklab,var(--hot) 14%,transparent);pointer-events:none}
 #capNote,#songNote{min-height:2.7em}
 .song{min-height:34px}
 .steplabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -248,11 +248,18 @@ input[type=number],.pad .n,.step,.rc,.sb,.spad,.rl{font-variant-numeric:tabular-
 #wave{touch-action:none}
 
 /* teclado del pad */
-.rollLabs .pk{cursor:pointer;justify-content:flex-end;padding:0 8px;font-variant-numeric:tabular-nums}
-.rollLabs .pk.wk{background:#e6e1d6;color:#26242b;border-color:#b9b3a6}
-.rollLabs .pk.bk{background:#1b1a1f;color:#bdb7c6;border-color:#000;margin-right:30%}
-.rollLabs .pk.sel{box-shadow:inset 4px 0 0 var(--hot)}
-.rollLabs .pk.wk.sel{background:#fff;color:#000}
+.rollLabs .pk{cursor:pointer;position:relative;display:flex;align-items:center;justify-content:flex-end;padding:0 8px 0 0;font-size:10px;font-variant-numeric:tabular-nums;color:#6d6a63;border:0;border-radius:0 4px 4px 0;
+  background:linear-gradient(90deg,#d9d5cc 0,#f4f2ec 10%,#fbfaf6 70%,#e9e6de 96%,#cfcac0 100%);box-shadow:inset 0 -1px 0 #b8b3a8}
+.rollLabs .pk::before{content:none}
+.rollLabs .pk.bk{color:transparent;background:linear-gradient(90deg,#d9d5cc 0,#f4f2ec 10%,#fbfaf6 70%,#e9e6de 96%,#cfcac0 100%);box-shadow:none;z-index:1}
+.rollLabs .pk.bk::after{content:"";position:absolute;left:0;top:-1px;bottom:-1px;width:60%;border-radius:0 3px 3px 0;
+  background:linear-gradient(90deg,#060607 0,#1d1c20 55%,#2f2e33 88%,#141316 100%);box-shadow:1px 1px 2px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08),inset -2px 0 0 rgba(255,255,255,.06)}
+.rollLabs .pk.wk:has(+ .pk.wk){box-shadow:inset 0 -1px 0 #9e998d}
+.rollLabs .pk.c{color:#3b3934;font-weight:500}
+.rollLabs .pk:hover{filter:brightness(.96)}
+.rollLabs .pk:active{filter:brightness(.9)}
+.rollLabs .pk.sel{background:linear-gradient(90deg,#c7e98a 0,#e2f6bd 12%,#effbd9 70%,#d9eeb1 100%)}
+.rollLabs .pk.bk.sel::after{background:linear-gradient(90deg,#1f2a0a 0,#3a5212 60%,#4c6a19 100%)}
 .stage.framing{cursor:move;outline:2px solid #b6ff3a;outline-offset:-2px}
 
 /* lista de clips usados */
@@ -536,7 +543,6 @@ input{caret-color:var(--hot)}
 .rl{background:var(--panel);color:var(--fg);position:relative;padding-left:22px}
 .rl::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--c)}
 .rl.sel{background:var(--raise);border-color:var(--line2);box-shadow:inset 2px 0 0 var(--hot)}
-.step.on{background:#e6e6e3;border-color:#e6e6e3}
 .step.ph{outline:2px solid var(--hot);outline-offset:1px}
 .rc.ph{box-shadow:inset 0 0 0 2px var(--hot)}
 .seqgrp{display:grid;gap:4px}
@@ -788,7 +794,7 @@ body:has(#rack:not([hidden])) #drawerTab{display:none}
   </div>
   <div class="row racktools">
     <label class="lab">Rejilla <select id="gridSel" aria-label="Rejilla"><option value="4">1/4</option><option value="2">1/8</option><option value="1" selected>1/16</option></select></label>
-    <button class="btn" id="rollMode">Notas del pad</button>
+    <button class="btn" id="rollMode">Piano roll</button>
     <span class="row" id="pianoTools" hidden>
       <label class="lab">Nota base <select id="rollRoot" aria-label="Nota base del pad"></select></label>
       <select id="bassSel" aria-label="Líneas de bajo listas"><option value="">Líneas listas…</option></select>
@@ -894,7 +900,8 @@ let plen = goodLen(store.plen), vbar = 0, follow = true;   /* compases de cada p
 /* clips propios de un patrón: over[patrón][pad] guarda el contenido de ese pad solo para ese patrón;
    base[pad] guarda el contenido compartido mientras el pad muestra uno propio */
 const over = Array.from({length:NP}, () => ({})), base = new Array(N).fill(null);
-const PCOL = [200, 320, 140, 265, 18, 170, 290, 95, 48, 230, 350, 110, 245, 188, 32, 158];
+/* colores de patrón sin naranja ni rojo: salteados de amarillo a rosa para que patrones vecinos se distingan */
+const PCOL = [205, 332, 169, 296, 132, 259, 96, 223, 60, 187, 314, 151, 278, 114, 241, 78];
 const pcol = k => 'hsl(' + PCOL[k] + ' 82% 64%)';
 const total = () => SL*plen[pat];
 let bpm = clamp(+store.bpm || 96, 50, 200), swing = clamp(+store.swing || 0, 0, 0.6);
@@ -1254,7 +1261,7 @@ function openBank(i){
   const p = pads[i]; if (!p.subs || !p.subs.length) return;
   bank = i;
   const el = $('#bank'), r = p.el.getBoundingClientRect(), w = $('#pads').getBoundingClientRect();
-  el.textContent = ''; el.style.setProperty('--c', 'hsl(' + p.hue + ' 80% 62%)');
+  el.textContent = ''; el.style.setProperty('--c', color(p));
   el.style.setProperty('--ox', ((r.left + r.width/2 - w.left)/w.width*100).toFixed(1) + '%');
   el.style.setProperty('--oy', ((r.top + r.height/2 - w.top)/w.height*100).toFixed(1) + '%');
   for (let rr = 3; rr >= 0; rr--) for (let c = 0; c < 4; c++){
@@ -2108,7 +2115,7 @@ function paintMeter(){
   if (mAn){ mAn.getFloatTimeDomainData(mBuf); for (let i = 0; i < mBuf.length; i++){ const a = Math.abs(mBuf[i]); if (a > pk) pk = a; } }
   mPeak = Math.max(pk, mPeak*0.9); if (pk >= 0.98) mClip = performance.now();
   x.clearRect(0, 0, w, h);
-  const n = Math.min(1, mPeak); x.fillStyle = n > 0.9 ? '#ff5b4d' : n > 0.7 ? '#ffb23e' : '#b6ff3a'; x.fillRect(0, 0, Math.round(w*0.92*n), h);
+  const n = Math.min(1, mPeak); x.fillStyle = n > 0.9 ? '#e5484d' : n > 0.7 ? '#e8d44d' : '#a6e22e'; x.fillRect(0, 0, Math.round(w*0.92*n), h);
   if (performance.now() - mClip < 900){ x.fillStyle = '#ff3b30'; x.fillRect(w*0.94, 0, w*0.06, h); }
 }
 function paintExtra(){
@@ -2239,7 +2246,7 @@ $('#lookReact').addEventListener('click', () => { look.react = !look.react; pain
 function drawShape(p, age){
   const k = 1 - age/0.7, e = k*k, cx = W/2, cy = H/2;
   g.globalAlpha = e*(0.4 + 0.6*p.visVel);
-  g.fillStyle = g.strokeStyle = 'hsl(' + p.hue + ' 85% 60%)';
+  g.fillStyle = g.strokeStyle = 'hsl(' + padHue(p) + ' 85% 60%)';
   switch (p.i % 8){
     case 0: g.lineWidth = 30*e + 4; g.beginPath(); g.arc(cx, cy, (0.1 + age*1.1)*H, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, 0.18*H*e, 0, 7); g.fill(); break;
     case 1: for (let j = 0; j < 5; j++) g.fillRect(0, H*(0.12 + j*0.19) - 20*e, W, 40*e); break;
@@ -2324,7 +2331,14 @@ function frame(now){
 
 /* ---------- interfaz ---------- */
 const padsEl = $('#pads'), stepsEl = $('#steps');
-const color = p => 'hsl(' + p.hue + ' 80% 62%)';
+/* tono de pantalla del pad: el círculo de colores sin la franja naranja (de lima a rosa), así los pads siguen siendo de colores sin que domine el naranja */
+const padHue = p => {
+  const h = ((p.hue - 18) % 360 + 360) % 360, k = h/22.5;
+  /* los pads de fábrica van salteados (1 lima, 2 cian, 3 rosa, 4 turquesa…) para que pads vecinos no se parezcan */
+  if (Math.abs(k - Math.round(k)) < 0.01) return Math.round(72 + ((Math.round(k)*7) % 16)*290/16);
+  return Math.round(72 + h*290/360);
+};
+const color = p => 'hsl(' + padHue(p) + ' 78% 62%)';
 for (const i of [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23]){
   const p = pads[i], b = document.createElement('button');
   b.className = i < NPAD ? 'pad' : 'pad dpad'; b.id = 'pad' + i; b.style.setProperty('--c', color(p));
@@ -2622,7 +2636,7 @@ function paintRack(){
   labs.style.paddingTop = RUL + 'px'; labs.style.setProperty('--rh', rollRh + 'px');
   if (rollPiano) rollRows.forEach(n => {
     const a = (pads[sel].root || 0) + n, nn = ((a % 12) + 12) % 12, lab = document.createElement('button');
-    lab.className = 'rl pk ' + (NOTE[nn].length > 1 ? 'bk' : 'wk') + (n === 0 ? ' sel' : '');
+    lab.className = 'rl pk ' + (NOTE[nn].length > 1 ? 'bk' : 'wk') + (nn === 0 ? ' c' : '') + (n === 0 ? ' sel' : '');
     lab.textContent = NOTE[nn] + (2 + Math.floor(a/12)); lab.title = n === 0 ? 'Tono original del pad' : semiTxt(n) + ' semitonos';
     lab.addEventListener('click', () => { if (pads[sel].kind) trigger(sel, 1, 0, false, 0, n); });
     labs.appendChild(lab);
@@ -2640,7 +2654,7 @@ function paintRack(){
   if (vbar !== rollBar){ rollBar = vbar; sc.scrollLeft = vbar*SL*rollCw; }
   drawRoll(); rollInfo();
   $('#rackAll').classList.toggle('on', rackAll); $('#snapBtn').classList.toggle('on', snap);
-  $('#rollMode').classList.toggle('on', rollPiano); $('#rollMode').textContent = 'Notas: ' + pname(sel).toLowerCase(); $('#rackAll').disabled = rollPiano;
+  $('#rollMode').classList.toggle('on', rollPiano); $('#rollMode').textContent = rollPiano ? 'Piano roll · ' + pname(sel).toLowerCase() : 'Piano roll'; $('#rollMode').title = rollPiano ? 'Volver a ver todos los pads' : 'Abre el teclado para escribir notas, acordes y melodías del pad elegido'; $('#rackAll').disabled = rollPiano;
   $('#pianoTools').hidden = !rollPiano; $('#rollRoot').value = String(pads[sel].root || 0);
 }
 function drawRoll(){
@@ -2663,7 +2677,7 @@ function drawRoll(){
   }
   x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(0, vy + Math.round(VELH/2), W2, 1);
   (rollPiano ? [sel] : rows).forEach((i, r) => {
-    const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), col = i === sel ? '#e6e6e3' : '#8b8b91';
+    const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), col = color(pads[i]);
     for (let q = 0; q < T; q++){
       const v = R[q]; if (!v) continue;
       const y = RUL + (rollPiano ? 12 - clamp(S[q], -12, 12) : r)*rh;
@@ -2676,7 +2690,7 @@ function drawRoll(){
       if (!rollPiano && cho && CHORDS[cho] && nw > 30 && !S[q] && stSub(v) < 0){ x.fillStyle = '#17161a'; x.fillText(CHORDS[cho][0].slice(0, 5), nx + 4, y + rh/2); }
       if (stSub(v) >= 0 && nw > 12){ x.fillStyle = '#17161a'; x.fillText(String(stSub(v) + 1), nx + 5, y + rh/2); }
       else if (!rollPiano && S[q] && nw > 20){ x.fillStyle = '#17161a'; x.fillText(semiTxt(S[q]), nx + 4, y + rh/2); }
-      if ((rollSel && rollSel.i === i && rollSel.q === q) || inMulti(i, q)){ x.fillStyle = C('--hot'); x.fillRect(nx + 1, y + 2, nw, rh - 5); x.strokeStyle = C('--hot'); x.lineWidth = 1.5; x.strokeRect(nx + 1.5, y + 2.5, nw - 1, rh - 6); }
+      if ((rollSel && rollSel.i === i && rollSel.q === q) || inMulti(i, q)){ x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(nx + 1.5, y + 2.5, nw - 1, rh - 6); }
       if (i === sel && !laneKey){
         const bh = Math.max(3, stVel(v)*(VELH - 10)), bw = Math.max(4, Math.min(cw - 3, 12));
         x.fillStyle = col; x.fillRect(nx + 1, vy + VELH - bh - 2, bw, bh);
@@ -3727,7 +3741,7 @@ function drawWave(){
   }
   const cs = slCuts(), ax = sl.tA/sl.dur*w, bx = sl.tB/sl.dur*w;
   x.fillStyle = 'rgba(15,14,18,0.72)'; x.fillRect(0, 0, ax, h); x.fillRect(bx, 0, w - bx, h);
-  x.fillStyle = C('--hot'); x.font = '11px sans-serif';
+  x.fillStyle = '#a6e22e'; x.font = '11px sans-serif';
   cs.forEach((c, k) => { const px = Math.round(c[0]/sl.dur*w); if (k) x.fillRect(px - 1, 0, 2, h); x.fillText(String(k + 1), px + 5, 12); });
   x.fillStyle = '#b6ff3a'; [ax, bx].forEach((px, k) => { px = clamp(px, 2, w - 2); x.fillRect(px - 2, 0, 4, h); x.fillRect(k ? px - 9 : px, h/2 - 12, 9, 24); });
   $('#slInfo').textContent = cs.length + (cs.length === 1 ? ' corte · ' : ' cortes · ') + (sl.tB - sl.tA).toFixed(2) + ' s';
@@ -4680,7 +4694,7 @@ function paintHid(){
   if (!hidDev || !hidDev.opened) return;
   const now = performance.now(); if (now - hidT < 40) return;
   const b = new Uint8Array(80);
-  for (let i = 0; i < NPAD; i++){ const p = pads[i]; if (!p.kind) continue; b[39 + (3 - Math.floor(i/4))*4 + i % 4] = (hidColor(p.hue) << 2) | (p.lit > 0.3 || p.playing ? 3 : 0); }
+  for (let i = 0; i < NPAD; i++){ const p = pads[i]; if (!p.kind) continue; b[39 + (3 - Math.floor(i/4))*4 + i % 4] = (hidColor(padHue(p)) << 2) | (p.lit > 0.3 || p.playing ? 3 : 0); }
   const key = b.slice(39, 55).join(','); if (key === hidLast) return; hidLast = key; hidT = now;
   hidDev.sendReport(0x80, b).catch(() => { hidDev = null; });
 }
