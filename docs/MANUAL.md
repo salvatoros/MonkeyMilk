@@ -166,6 +166,18 @@ En el pad elegido, el menú **Sugerir que pegue…** escribe una **Melodía**, *
 - **Encuadrar** mueve y acerca el video del pad elegido: arrastra, usa la rueda, y doble clic para centrar. El formato del video puede ser 16:9, 9:16 (móvil), 1:1 o 4:5.
 - **Escenario** abre una ventana solo con la imagen, para un proyector o una segunda pantalla.
 
+### Masterizador
+
+**Master**, en la barra de arriba, abre **MonkeyMaster**, una ventana con cara de plugin para dejar la canción lista para publicar.
+
+- **Escuchar y ajustar:** con la canción sonando, oye la mezcla 8 segundos, compara su balance con una curva de referencia, mide el volumen y la dinámica, pone cada perilla y luego afina el volumen durante 4 segundos más para llegar al objetivo.
+- **Estilo:** Equilibrado, Fuerte · club, Cálido o Abierto · brillante. Cambia la curva de referencia y cuánto pegamento, calor y ancho se usan.
+- **Volumen final:** Streaming −14 LUFS, YouTube fuerte −11, Club −9 o Suave −16.
+- **Módulos:** Ecualizador (graves, medios, agudos), Pegamento (compresor de bus, cantidad y golpe), Cinta (calor), Estéreo (ancho) y Limitador (volumen y techo).
+- **Pantalla:** espectro de lo que entra con la curva de referencia punteada, más los volúmenes de entrada y salida, el pico y cuánto se está comprimiendo.
+- **A/B** compara con el sonido sin masterizar, el botón redondo enciende o apaga el master y **Plano** lo deja neutro.
+- Queda guardado en el proyecto y también se aplica al exportar.
+
 ## 14. Exportar
 
 En la canción, elige **Video** o **Audio WAV** y pulsa **Exportar**. Se toca la canción entera y al final se descarga el archivo. **Terminar** corta antes.

@@ -634,6 +634,31 @@ input[type=range]{accent-color:#c2c2c1}
 /* perillas con tapa de plástico */
 .kn{background:radial-gradient(circle at 36% 30%,#505056,#2a2a2e 55%,#17171a 100%);box-shadow:0 2px 0 rgba(0,0,0,.6),0 5px 9px -4px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.16)}
 .stage{outline:1px solid rgba(0,0,0,.6)}
+
+/* ===== masterizador: una ventana propia con cara de plugin, frente de aluminio oscuro y pantalla */
+.mst{position:fixed;z-index:62;left:calc(50% - 340px);top:96px;width:680px;max-width:calc(100vw - 32px);border-radius:18px;padding:0 0 12px;
+  background:linear-gradient(180deg,#2b2b2f,#1b1b1e 40%,#151517);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 70px rgba(0,0,0,.7);color:var(--fg)}
+.mhead{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:move;border-bottom:1px solid rgba(0,0,0,.6);box-shadow:0 1px 0 rgba(255,255,255,.05)}
+.mhead select{max-width:150px}
+.mname{font-family:var(--serif,serif);font-weight:400;font-size:20px;letter-spacing:-.2px;margin-right:auto;white-space:nowrap}
+.mname span{color:var(--hot)}
+.mpow{width:22px;height:22px;border-radius:50%;border:1px solid #000;background:radial-gradient(circle at 40% 35%,#55555b,#222 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 2px rgba(0,0,0,.6);cursor:pointer;position:relative;flex:none}
+.mpow::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#3a3a3e}
+.mpow.on::after{background:var(--hot);box-shadow:0 0 10px var(--hot)}
+.mscreen{margin:12px;border-radius:12px;background:#07080a;border:1px solid #000;box-shadow:inset 0 2px 10px rgba(0,0,0,.9);padding:8px;position:relative}
+#mstSpec{display:block;width:100%;height:150px}
+.mread{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--num);font-size:11px;color:var(--mute);padding:6px 2px 0}
+.mread b{color:var(--fg);font-weight:500}
+.mmsg{margin:6px 2px 0;font-size:12px;color:var(--dim);min-height:32px}
+.mrow{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1.2fr;gap:8px;padding:0 12px}
+.mmod{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.15));border:1px solid rgba(0,0,0,.6);border-radius:12px;padding:8px 6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.mmod h4{margin:0 0 6px;font-size:11px;font-weight:500;color:var(--mute);text-align:center}
+.mk{display:flex;justify-content:center;gap:2px;flex-wrap:nowrap}
+.mk .kf{width:52px}
+.mfoot{display:flex;align-items:center;gap:10px;padding:12px 12px 0}
+.mbar{flex:1;height:6px;border-radius:9999px;background:#0b0b0d;box-shadow:inset 0 1px 2px rgba(0,0,0,.8);overflow:hidden}
+.mbar i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s linear}
+#mstAuto{min-width:150px}
 </style>
 
 <header class="top">
@@ -673,7 +698,7 @@ input[type=range]{accent-color:#c2c2c1}
       <span class="chip" id="midiTxt">Sin Mikro</span>
       <button class="btn" id="midiBtn">Conectar Mikro</button>
       <button class="btn" id="calib">Calibrar pads</button>
-      <button class="btn" id="stageBtn" title="Abre una ventana solo con el video, para el proyector o la segunda pantalla">Escenario</button>
+      <button class="btn" id="stageBtn" title="Abre una ventana solo con el video, para el proyector o la segunda pantalla">Escenario</button><button class="btn" id="mstBtn" title="Masterizador: escucha la mezcla y la deja lista para publicar">Master</button>
     </span>
     <span class="grp right">
       <button class="btn" id="undo" disabled>Deshacer</button>
@@ -724,6 +749,28 @@ input[type=range]{accent-color:#c2c2c1}
         <button class="btn" id="ytBtn" title="Abre YouTube dentro de MonkeyMilk: al grabar en un pad, el video arranca y se pausa solo">YouTube aquí</button>
       </div>
       <div class="sepbox" id="sepBox" hidden role="status" aria-live="polite"><span id="sepTxt">Separando…</span><i><b id="sepBar"></b></i><button class="btn sm" id="sepStop">Cancelar</button></div>
+<div class="mst" id="mstWin" hidden role="dialog" aria-label="Masterizador">
+  <div class="mhead" id="mstHead">
+    <button class="mpow on" id="mstOn" aria-label="Encender o apagar el masterizador" title="Encender o apagar"></button>
+    <b class="mname">Monkey<span>Master</span></b>
+    <select id="mstStyle" aria-label="Estilo"><option value="bal">Equilibrado</option><option value="loud">Fuerte · club</option><option value="warm">Cálido</option><option value="open">Abierto · brillante</option></select>
+    <select id="mstTarget" aria-label="Volumen final"><option value="-14">Streaming −14 LUFS</option><option value="-11">YouTube fuerte −11</option><option value="-9">Club −9</option><option value="-16">Suave −16</option></select>
+    <button class="btn sm" id="mstAB" title="Compara con el sonido sin masterizar">A/B</button>
+    <button class="btn sm" id="mstClose" aria-label="Cerrar">×</button>
+  </div>
+  <div class="mscreen"><canvas id="mstSpec" width="640" height="150" aria-label="Espectro de la mezcla"></canvas>
+    <div class="mread"><span>Entrada <b id="mstIn">–</b></span><span>Salida <b id="mstOut">–</b></span><span>Pico <b id="mstPk">–</b></span><span>Compresión <b id="mstGr">0 dB</b></span></div>
+    <p class="mmsg" id="mstMsg">Dale Play a tu canción y pulsa <b>Escuchar y ajustar</b>: el masterizador oye la mezcla unos segundos y ajusta todo solo.</p>
+  </div>
+  <div class="mrow">
+    <div class="mmod"><h4>Ecualizador</h4><div class="mk" id="mkEq"></div></div>
+    <div class="mmod"><h4>Pegamento</h4><div class="mk" id="mkGlue"></div></div>
+    <div class="mmod"><h4>Cinta</h4><div class="mk" id="mkTape"></div></div>
+    <div class="mmod"><h4>Estéreo</h4><div class="mk" id="mkWide"></div></div>
+    <div class="mmod"><h4>Limitador</h4><div class="mk" id="mkLim"></div></div>
+  </div>
+  <div class="mfoot"><button class="btn pri" id="mstAuto">Escuchar y ajustar</button><div class="mbar"><i id="mstProg"></i></div><button class="btn sm" id="mstReset">Plano</button></div>
+</div>
 <div class="credwin" id="credWin" hidden role="dialog" aria-label="Créditos de los clips">
   <div class="crhead"><b>Créditos de los clips</b><span class="dim" id="credCount"></span><button class="btn sm" id="credAdd">Añadir link</button><button class="btn sm pri" id="credCopy">Copiar todo</button><button class="btn sm" id="credClose" aria-label="Cerrar">×</button></div>
   <div class="crlist" id="credList"></div>
@@ -962,7 +1009,8 @@ let autos = goodAutos(store.autos);
 /* modo DJ: estado de los dos decks y del crossfader */
 const dj = {on:false, x:0.5, cue:'off', d:[{pad:-1, cue:false, f:0, vol:1, roll:null}, {pad:-1, cue:false, f:0, vol:1, roll:null}]};
 /* ajustes sueltos del proyecto: texto encima, pad que dispara el sidechain, volumen general, perillas de la Mikro */
-function goodExtra(e){ e = e && typeof e === 'object' ? e : {}; const cc = {}; if (e.cc && typeof e.cc === 'object') Object.keys(e.cc).forEach(k => { if (/^\d+$/.test(k) && typeof e.cc[k] === 'string') cc[k] = e.cc[k]; }); return {ts: typeof e.ts === 'string' && /^[a-z]{2,8}$/.test(e.ts) ? e.ts : 'bold', ta: typeof e.ta === 'string' && /^[a-z0-9]{2,8}$/.test(e.ta) ? e.ta : 'pulse', pn: Array.from({length:NP}, (_, k) => Array.isArray(e.pn) && typeof e.pn[k] === 'string' ? e.pn[k].slice(0, 14) : ''), tr: typeof e.tr === 'string' && /^[a-z]{2,8}$/.test(e.tr) ? e.tr : '', text: typeof e.text === 'string' ? e.text.slice(0, 60) : '', sc: e.sc >= 0 && e.sc < N ? Math.round(e.sc) : (legacy ? 0 : NPAD), vol: typeof e.vol === 'number' ? clamp(e.vol, 0, 1.2) : 1, cc, cred: Array.isArray(e.cred) ? e.cred.filter(c => c && typeof c === 'object').slice(0, 300).map(c => ({id: typeof c.id === 'string' ? c.id.slice(0, 20) : '', title: String(c.title || '').slice(0, 160), author: String(c.author || '').slice(0, 100), url: String(c.url || '').slice(0, 300), src: c.src === 'tab' ? 'tab' : 'yt', t: Array.isArray(c.t) ? c.t.filter(x => Array.isArray(x) && x.length === 2).slice(0, 40).map(x => [+x[0] || 0, +x[1] || 0]) : [], pads: Array.isArray(c.pads) ? c.pads.slice(0, 40).map(String) : [], at: +c.at || 0})) : []}; }
+function goodExtra(e){ e = e && typeof e === 'object' ? e : {}; const cc = {}; if (e.cc && typeof e.cc === 'object') Object.keys(e.cc).forEach(k => { if (/^\d+$/.test(k) && typeof e.cc[k] === 'string') cc[k] = e.cc[k]; }); return {ts: typeof e.ts === 'string' && /^[a-z]{2,8}$/.test(e.ts) ? e.ts : 'bold', ta: typeof e.ta === 'string' && /^[a-z0-9]{2,8}$/.test(e.ta) ? e.ta : 'pulse', pn: Array.from({length:NP}, (_, k) => Array.isArray(e.pn) && typeof e.pn[k] === 'string' ? e.pn[k].slice(0, 14) : ''), tr: typeof e.tr === 'string' && /^[a-z]{2,8}$/.test(e.tr) ? e.tr : '', text: typeof e.text === 'string' ? e.text.slice(0, 60) : '', sc: e.sc >= 0 && e.sc < N ? Math.round(e.sc) : (legacy ? 0 : NPAD), vol: typeof e.vol === 'number' ? clamp(e.vol, 0, 1.2) : 1, cc, cred: Array.isArray(e.cred) ? e.cred.filter(c => c && typeof c === 'object').slice(0, 300).map(c => ({id: typeof c.id === 'string' ? c.id.slice(0, 20) : '', title: String(c.title || '').slice(0, 160), author: String(c.author || '').slice(0, 100), url: String(c.url || '').slice(0, 300), src: c.src === 'tab' ? 'tab' : 'yt', t: Array.isArray(c.t) ? c.t.filter(x => Array.isArray(x) && x.length === 2).slice(0, 40).map(x => [+x[0] || 0, +x[1] || 0]) : [], pads: Array.isArray(c.pads) ? c.pads.slice(0, 40).map(String) : [], at: +c.at || 0})) : [], mst: goodMst(e.mst)}; }
+function goodMst(m){ if (!m || typeof m !== 'object') return null; const o = {on: m.on !== false}; [['lo',-6,6],['mid',-6,6],['hi',-6,6],['glue',0,1],['punch',0,1],['tape',0,1],['wide',0,2],['drive',-10,14],['ceil',-3,0]].forEach(([k, a, b]) => { if (typeof m[k] === 'number') o[k] = clamp(m[k], a, b); }); if (['bal','loud','warm','open'].includes(m.style)) o.style = m.style; if (['-14','-11','-9','-16'].includes(String(m.target))) o.target = String(m.target); return o; }
 let extra = goodExtra(store.extra);
 const autoTouch = {}; let autoUndoT = 0;
 const goodLen = a => Array.from({length:NP}, (_, k) => Array.isArray(a) && [1, 2, 4].includes(a[k]) ? a[k] : 1);
@@ -1058,6 +1106,7 @@ function initAudio(){
     };
   }
   makeDemoKit(); applyAudioFx();
+  if (extra.mst) mstInsert();   /* si el proyecto ya tiene master, suena desde el principio */
 }
 function applyAudioFx(){
   if (!ctx) return;
@@ -4338,7 +4387,7 @@ async function applyProject(d){
   FX.forEach(f => { const s = (d.fx && d.fx[f.id]) || {}; Object.assign(fx[f.id], {on:!!s.on, amt: typeof s.amt === 'number' ? s.amt : 0.5, react:!!s.react}); });
   setSig(d.sig);
   if (d.look) setLook(d.look);
-  setRatio(d.ratio); autos = goodAutos(d.autos); extra = goodExtra(d.extra); paintExtra();
+  setRatio(d.ratio); autos = goodAutos(d.autos); extra = goodExtra(d.extra); paintExtra(); if (ctx && extra.mst && !mst) mstInsert(); else if (mst) mstApply();
   projName = d.name || ''; $('#projName').value = projName; $('#bpm').value = bpm; $('#swing').value = swing;
   /* vuelve al patrón y al pad en que se estaba trabajando */
   if (Number.isInteger(d.cur) && d.cur > 0 && d.cur < NP) setPat(d.cur);
@@ -4558,6 +4607,158 @@ $('#ytUrl').addEventListener('keyup', e => e.stopPropagation());
   h.addEventListener('pointerdown', e => { if (e.target.closest('input,button')) return; d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; h.setPointerCapture(e.pointerId); });
   h.addEventListener('pointermove', e => { if (!d) return; const x = clamp(e.clientX - d[0], 0, innerWidth - 120), y = clamp(e.clientY - d[1], 0, innerHeight - 40); w.style.left = x + 'px'; w.style.top = y + 'px'; });
   h.addEventListener('pointerup', () => { if (!d) return; d = null; try { localStorage.setItem('mm-yt', JSON.stringify([w.offsetLeft, w.offsetTop])); } catch (e) {} });
+})();
+
+/* ===== masterizador inteligente =====
+   Cadena: ecualizador de 3 bandas → pegamento (compresor suave de bus) → cinta (saturación) → estéreo (medio/lados) → limitador.
+   "Escuchar y ajustar" oye la mezcla unos segundos, compara su balance con una curva de referencia según el estilo,
+   mide el volumen y la dinámica, y pone cada perilla. Todo queda en el proyecto */
+const MST_K = [
+  ['mkEq','lo','Graves',-6,6,0.5,0,1],['mkEq','mid','Medios',-6,6,0.5,0,1],['mkEq','hi','Agudos',-6,6,0.5,0,1],
+  ['mkGlue','glue','Cantidad',0,1,0.01,0.3],['mkGlue','punch','Golpe',0,1,0.01,0.5],
+  ['mkTape','tape','Calor',0,1,0.01,0.2],
+  ['mkWide','wide','Ancho',0,2,0.01,1],
+  ['mkLim','drive','Volumen',-10,14,0.1,0,1],['mkLim','ceil','Techo',-3,0,0.1,-1]
+];
+let mst = null;
+const mstSet = () => { if (!extra.mst) extra.mst = {on:true}; MST_K.forEach(k => { if (extra.mst[k[1]] == null) extra.mst[k[1]] = k[6]; }); return extra.mst; };
+function mstBuild(){
+  const c = ctx, g = () => c.createGain(), bq = (t, f, q) => { const n = c.createBiquadFilter(); n.type = t; n.frequency.value = f; if (q) n.Q.value = q; return n; };
+  const M = {}; M.in = g(); M.out = g(); M.byp = g();
+  M.lo = bq('lowshelf', 110); M.mid = bq('peaking', 1400, 0.7); M.hi = bq('highshelf', 9000);
+  M.glue = c.createDynamicsCompressor(); M.glue.knee.value = 8; M.gmk = g();
+  M.tape = c.createWaveShaper(); M.tape.oversample = '2x';
+  const sp = c.createChannelSplitter(2), mg = c.createChannelMerger(2); M.ll = g(); M.rr = g(); M.lr = g(); M.rl = g();
+  M.wideIn = g();
+  M.drive = g(); M.lim = c.createDynamicsCompressor(); M.lim.knee.value = 0; M.lim.ratio.value = 20; M.lim.attack.value = 0.001; M.lim.release.value = 0.08;
+  M.ana = c.createAnalyser(); M.ana.fftSize = 4096; M.ana.smoothingTimeConstant = 0.75;
+  M.inMeter = c.createAnalyser(); M.inMeter.fftSize = 2048; M.outMeter = c.createAnalyser(); M.outMeter.fftSize = 2048;
+  M.wet = g();
+  M.in.connect(M.ana); M.in.connect(M.inMeter);
+  M.in.connect(M.lo); M.lo.connect(M.mid); M.mid.connect(M.hi); M.hi.connect(M.glue); M.glue.connect(M.gmk); M.gmk.connect(M.tape); M.tape.connect(M.wideIn);
+  /* medio/lados: L' = L·a + R·b y R' = R·a + L·b, con a = (1+w)/2 y b = (1−w)/2 */
+  M.wideIn.connect(sp); sp.connect(M.ll, 0); sp.connect(M.lr, 0); sp.connect(M.rr, 1); sp.connect(M.rl, 1);
+  M.ll.connect(mg, 0, 0); M.rl.connect(mg, 0, 0); M.rr.connect(mg, 0, 1); M.lr.connect(mg, 0, 1);
+  mg.connect(M.drive); M.drive.connect(M.lim); M.lim.connect(M.wet); M.wet.connect(M.out);
+  M.in.connect(M.byp); M.byp.connect(M.out); M.out.connect(M.outMeter);
+  return M;
+}
+const tapeCurves = {};
+function tapeCurve(a){ const k = Math.round(a*20); if (!k) return null; if (!tapeCurves[k]){ const d = 1 + k/20*5, c = new Float32Array(2048), n = Math.tanh(d); for (let i = 0; i < 2048; i++){ const x = i/1023.5 - 1; c[i] = Math.tanh(d*x + 0.08*k/20*x*x)/n; } tapeCurves[k] = c; } return tapeCurves[k]; }
+function mstApply(){
+  if (!mst) return; const S = mstSet(), t = ctx.currentTime, st = (p, v) => p.setTargetAtTime(v, t, 0.03), ab = mstAB;
+  const on = S.on && !ab;
+  st(mst.wet.gain, on ? 1 : 0); st(mst.byp.gain, on ? 0 : 1);
+  st(mst.lo.gain, S.lo); st(mst.mid.gain, S.mid); st(mst.hi.gain, S.hi);
+  const gl = S.glue; st(mst.glue.threshold, -4 - gl*22); st(mst.glue.ratio, 1.5 + gl*2.5); mst.glue.attack.setTargetAtTime(0.003 + S.punch*0.04, t, 0.03); mst.glue.release.setTargetAtTime(0.12 + (1 - S.punch)*0.25, t, 0.03); st(mst.gmk.gain, 1);
+  mst.tape.curve = tapeCurve(S.tape);
+  const w = S.wide, a = (1 + w)/2, b = (1 - w)/2; st(mst.ll.gain, a); st(mst.rr.gain, a); st(mst.lr.gain, b); st(mst.rl.gain, b);
+  st(mst.drive.gain, Math.pow(10, S.drive/20)); st(mst.lim.threshold, S.ceil - 0.3);
+  if (S.style && $('#mstStyle').value !== S.style) $('#mstStyle').value = S.style; if (S.target && $('#mstTarget').value !== S.target) $('#mstTarget').value = S.target;
+  $('#mstOn').classList.toggle('on', !!S.on); $('#mstAB').classList.toggle('on', ab);
+  MST_K.forEach(k => { const el = $('#mst-' + k[1]); if (el && +el.value !== S[k[1]]){ el.value = S[k[1]]; paintKnob(el); } });
+}
+let mstAB = false, mstLearn = null;
+function mstInsert(){
+  /* va entre el compresor de la mezcla y el limitador de seguridad de la salida */
+  mst = mstBuild(); try { comp.disconnect(lim); } catch (e) {}
+  comp.connect(mst.in); mst.out.connect(lim); mstApply(); mstDraw();
+}
+const lufs = an => { const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); let s = 0, pk = 0; for (let i = 0; i < d.length; i++){ s += d[i]*d[i]; pk = Math.max(pk, Math.abs(d[i])); } return [10*Math.log10(s/d.length + 1e-12) - 0.7, 20*Math.log10(pk + 1e-9)]; };
+const mstHist = {i:[], o:[]};
+function mstDraw(){
+  if (!mst || $('#mstWin').hidden){ requestAnimationFrame(mstDraw); return; }
+  const cv = $('#mstSpec'), x = cv.getContext('2d'), W = cv.width = cv.clientWidth*devicePixelRatio, H = cv.height = 150*devicePixelRatio;
+  const f = new Float32Array(mst.ana.frequencyBinCount); mst.ana.getFloatFrequencyData(f);
+  const sr = ctx.sampleRate, fx2 = fr => Math.log(fr/30)/Math.log(18000/30)*W, ydb = db => H - (db + 100)/90*H;
+  x.clearRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(255,255,255,.06)'; x.lineWidth = 1; [50,100,200,500,1000,2000,5000,10000].forEach(fr => { const X = fx2(fr); x.beginPath(); x.moveTo(X, 0); x.lineTo(X, H); x.stroke(); });
+  x.fillStyle = 'rgba(163,163,163,.55)'; x.font = (10*devicePixelRatio) + 'px ' + getComputedStyle(document.body).fontFamily; [[100,'100'],[1000,'1k'],[10000,'10k']].forEach(([fr, l]) => x.fillText(l, fx2(fr) + 3, H - 4));
+  /* curva de referencia del estilo */
+  const tilt = MST_STY[$('#mstStyle').value].tilt, binOf = fr => Math.min(f.length - 1, Math.round(fr/(sr/2)*f.length));
+  let ma = 0, mn = 0; for (let fr = 300; fr < 3000; fr *= 1.1){ const v = f[binOf(fr)]; if (v > -140){ ma += v - tilt*Math.log2(fr/1000); mn++; } } ma = mn ? ma/mn : -40;
+  x.strokeStyle = 'rgba(253,66,156,.55)'; x.setLineDash([4*devicePixelRatio, 4*devicePixelRatio]); x.beginPath();
+  for (let X = 0; X <= W; X += 4){ const fr = 30*Math.pow(18000/30, X/W), db = ma + tilt*Math.log2(fr/1000); X ? x.lineTo(X, ydb(db)) : x.moveTo(X, ydb(db)); } x.stroke(); x.setLineDash([]);
+  const grd = x.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, 'rgba(166,226,46,.55)'); grd.addColorStop(1, 'rgba(166,226,46,.02)');
+  x.beginPath(); x.moveTo(0, H);
+  for (let X = 0; X <= W; X += 2){ const fr = 30*Math.pow(18000/30, X/W), b = Math.min(f.length - 1, Math.round(fr/(sr/2)*f.length)); x.lineTo(X, ydb(Math.max(-100, f[b]))); }
+  x.lineTo(W, H); x.closePath(); x.fillStyle = grd; x.fill(); x.strokeStyle = '#a6e22e'; x.lineWidth = 1.5*devicePixelRatio; x.stroke();
+  const [li, pi] = lufs(mst.inMeter), [lo, po] = lufs(mst.outMeter);
+  const nowT = performance.now(); mstHist.i.push([nowT, li]); mstHist.o.push([nowT, lo]); while (mstHist.i.length && nowT - mstHist.i[0][0] > 3000){ mstHist.i.shift(); mstHist.o.shift(); }
+  const avg = a => { const v = a.map(x => x[1]).filter(n => n > -70); if (!v.length) return '–'; return (10*Math.log10(v.reduce((s, n) => s + Math.pow(10, n/10), 0)/v.length)).toFixed(1) + ' LUFS'; };
+  $('#mstIn').textContent = avg(mstHist.i); $('#mstOut').textContent = avg(mstHist.o); $('#mstPk').textContent = po > -70 ? po.toFixed(1) + ' dB' : '–';
+  const gr = (mst.glue.reduction || 0) + (mst.lim.reduction || 0); $('#mstGr').textContent = gr.toFixed(1) + ' dB';
+  if (mstLearn) (mstLearn.phase === 2 ? mstTuneStep(lo) : mstLearnStep(f, li, pi));
+  requestAnimationFrame(mstDraw);
+}
+/* estilos: inclinación de la curva (dB por octava) y cuánto pegamento, calor y ancho piden */
+const MST_STY = {
+  bal:{tilt:-4.5, glue:0.35, tape:0.2, wide:1.1, punch:0.5},
+  loud:{tilt:-4, glue:0.55, tape:0.35, wide:1.15, punch:0.65},
+  warm:{tilt:-5.2, glue:0.3, tape:0.45, wide:1.0, punch:0.35},
+  open:{tilt:-3.6, glue:0.3, tape:0.12, wide:1.25, punch:0.5}
+};
+function mstTuneStep(lo){
+  const L = mstLearn, D = 4000, el = performance.now() - L.t0;
+  $('#mstProg').style.width = Math.min(100, el/D*100) + '%';
+  if (el > 600 && lo > -60) L.l.push(lo);
+  if (el < D) return;
+  mstLearn = null; $('#mstAuto').textContent = 'Escuchar y ajustar'; $('#mstAuto').disabled = false; setTimeout(() => { $('#mstProg').style.width = '0'; }, 600);
+  const S = mstSet();
+  if (L.l.length > 10){ const out = 10*Math.log10(L.l.reduce((s, n) => s + Math.pow(10, n/10), 0)/L.l.length); S.drive = clamp(Math.round((S.drive + (L.target - out)*0.95)*10)/10, -10, 14); mstApply(); save(); }
+  $('#mstMsg').textContent = 'Listo. ' + L.msg + ' Ahora sale cerca de ' + L.target + ' LUFS (volumen ' + (S.drive > 0 ? '+' : '') + S.drive.toFixed(1) + ' dB) y pegamento ' + Math.round(S.glue*100) + '%. Compara con A/B.';
+}
+const MST_BANDS = [[30,150,'lo'],[300,3000,'mid'],[5000,16000,'hi']];
+function mstAuto(){
+  if (!mst) return;
+  if (!playing && !pads.some(p => p.playing)){ $('#mstMsg').innerHTML = 'Primero dale <b>Play</b>: necesito oír la canción para ajustarla.'; return; }
+  mstLearn = {t0:performance.now(), n:0, sum:null, l:[], pk:-99, peaks:[]};
+  $('#mstAuto').textContent = 'Escuchando…'; $('#mstAuto').disabled = true; $('#mstMsg').textContent = 'Escuchando la mezcla… sigue tocando unos segundos.';
+}
+function mstLearnStep(f, l, pk){
+  const L = mstLearn, D = 8000, el = performance.now() - L.t0;
+  $('#mstProg').style.width = Math.min(100, el/D*100) + '%';
+  if (l > -60){ if (!L.sum) L.sum = new Float64Array(f.length); for (let i = 0; i < f.length; i++) L.sum[i] += Math.pow(10, f[i]/10); L.n++; L.l.push(l); L.peaks.push(pk); }
+  if (el < D) return;
+  mstLearn = null; $('#mstAuto').textContent = 'Escuchar y ajustar'; $('#mstAuto').disabled = false; setTimeout(() => { $('#mstProg').style.width = '0'; }, 600);
+  if (L.n < 20){ $('#mstMsg').textContent = 'Casi no sonó nada. Dale Play a una parte con todos los instrumentos y prueba otra vez.'; return; }
+  const S = mstSet(), sty = MST_STY[$('#mstStyle').value], sr = ctx.sampleRate, bins = L.sum.length;
+  const band = (a, b) => { let s = 0, n = 0; for (let i = 0; i < bins; i++){ const fr = i*sr/2/bins; if (fr >= a && fr < b){ s += L.sum[i]/L.n; n++; } } return 10*Math.log10(s/Math.max(1, n) + 1e-20); };
+  const ref = fr => sty.tilt*Math.log2(fr/1000);
+  const mids = MST_BANDS.map(([a, b]) => band(a, b) - ref(Math.sqrt(a*b)));
+  const center = mids[1], notes = [];
+  ['lo', 'hi'].forEach((k, j) => { const dev = mids[j === 0 ? 0 : 2] - center; S[k] = clamp(Math.round(-dev*0.6*2)/2, -4, 4); if (Math.abs(dev) > 2) notes.push((k === 'lo' ? 'graves ' : 'agudos ') + (dev > 0 ? 'de más' : 'de menos')); });
+  S.mid = 0;
+  /* dinámica: mucha diferencia entre picos y promedio pide más pegamento */
+  const lAvg = 10*Math.log10(L.l.reduce((s, n) => s + Math.pow(10, n/10), 0)/L.l.length), pkMax = Math.max(...L.peaks), crest = pkMax - lAvg;
+  S.glue = clamp(sty.glue + (crest - 14)*0.03, 0.1, 0.8); S.punch = sty.punch; S.tape = sty.tape; S.wide = sty.wide;
+  /* volumen: subir hasta el objetivo; el limitador se encarga de los picos */
+  const target = +$('#mstTarget').value, glueGain = S.glue*6;
+  S.drive = clamp(Math.round((target - lAvg - glueGain)*10)/10, -10, 14); S.ceil = target >= -10 ? -0.8 : -1;
+  S.on = true; mstAB = false; mstApply(); save();
+  /* segunda pasada: el compresor y el limitador cambian el volumen, así que se mide la salida y se corrige */
+  mstLearn = {phase:2, t0:performance.now(), l:[], target, msg:'La mezcla estaba en ' + lAvg.toFixed(1) + ' LUFS' + (notes.length ? ', con ' + notes.join(' y ') : ', bien balanceada') + '.'};
+  $('#mstAuto').textContent = 'Afinando…'; $('#mstAuto').disabled = true; $('#mstMsg').textContent = mstLearn.msg + ' Afinando el volumen…';
+}
+MST_K.forEach(k => {
+  const lab = document.createElement('label'); lab.className = 'kf';
+  const sp = document.createElement('span'); sp.textContent = k[2];
+  const kn = document.createElement('span'); kn.className = 'kn';
+  const inp = document.createElement('input'); inp.type = 'range'; inp.min = k[3]; inp.max = k[4]; inp.step = k[5]; inp.value = k[6]; inp.id = 'mst-' + k[1]; inp.dataset.def = k[6]; if (k[7]) inp.dataset.bi = 1;
+  inp.addEventListener('input', () => { const S = mstSet(); S[k[1]] = +inp.value; mstApply(); save(); });
+  lab.appendChild(kn); lab.appendChild(sp); lab.appendChild(inp); $('#' + k[0]).appendChild(lab); knobify(inp);
+});
+$('#mstBtn').addEventListener('click', () => { initAudio(); if (!mst) mstInsert(); $('#mstWin').hidden = !$('#mstWin').hidden; $('#mstBtn').classList.toggle('on', !$('#mstWin').hidden); mstApply(); });
+$('#mstClose').addEventListener('click', () => { $('#mstWin').hidden = true; $('#mstBtn').classList.remove('on'); });
+$('#mstOn').addEventListener('click', () => { const S = mstSet(); S.on = !S.on; mstApply(); save(); });
+$('#mstAB').addEventListener('click', () => { mstAB = !mstAB; mstApply(); });
+$('#mstAuto').addEventListener('click', mstAuto);
+$('#mstReset').addEventListener('click', () => { const S = mstSet(); MST_K.forEach(k => { S[k[1]] = k[6]; }); S.lo = S.mid = S.hi = 0; S.glue = 0; S.tape = 0; S.wide = 1; S.drive = 0; mstApply(); save(); $('#mstMsg').textContent = 'Plano: solo queda el limitador para que nada sature.'; });
+['#mstStyle', '#mstTarget'].forEach(q => $(q).addEventListener('change', () => { const S = mstSet(); S.style = $('#mstStyle').value; S.target = $('#mstTarget').value; save(); }));
+(() => { const w = $('#mstWin'), h = $('#mstHead'); let d = null;
+  h.addEventListener('pointerdown', e => { if (e.target.closest('input,button,select')) return; d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!d) return; w.style.left = clamp(e.clientX - d[0], 0, innerWidth - 160) + 'px'; w.style.top = clamp(e.clientY - d[1], 0, innerHeight - 50) + 'px'; });
+  h.addEventListener('pointerup', () => { d = null; });
 })();
 async function ytCapture(){
   if (ytCap){ stopCapture(); return; }
