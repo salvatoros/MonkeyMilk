@@ -1407,6 +1407,29 @@ function videoChain(v){
   return {node, g};
 }
 /* tempo del clip: se supone que un loop dura un número redondo de tiempos; nota: por autocorrelación en sonidos cortos */
+/* tempo de un clip escuchando sus golpes: se buscan los ataques del sonido y cada cuánto se repiten.
+   Antes se adivinaba por la duración (como si el clip midiera justo 1, 2, 4… tiempos) y casi siempre fallaba */
+function detectBpm(buf, a0, a1){
+  if (!buf) return 0;
+  const sr = buf.sampleRate, L = buf.length, s0 = Math.floor((a0 || 0)*L), s1 = Math.floor((a1 == null ? 1 : a1)*L);
+  if ((s1 - s0)/sr < 2.5) return 0;
+  const chs = []; for (let c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+  const hop = 256, nf = Math.floor((s1 - s0)/hop), e = new Float32Array(nf), fl = new Float32Array(nf);
+  for (let f = 0; f < nf; f++){ let q = 0; const o = s0 + f*hop; for (let j = 0; j < hop; j += 2){ let v = 0; for (const d of chs) v += d[o + j]; q += v*v; } e[f] = Math.sqrt(q/(hop/2)); }
+  let m = 0; for (let f = 1; f < nf; f++){ fl[f] = Math.max(0, e[f] - e[f - 1]); m += fl[f]; } m /= nf;
+  for (let f = 0; f < nf; f++) fl[f] -= m;
+  const fps = sr/hop, ac = b => { const lag = fps*60/b; let c = 0, n = 0; for (let f = 0; f + lag + 1 < nf; f++){ const i0 = Math.floor(f + lag), w = f + lag - i0; c += fl[f]*((1 - w)*fl[i0] + w*fl[i0 + 1]); n++; } return n ? c/n : 0; };
+  let best = 0, bs = 0;
+  for (let b = 78; b <= 160; b += 0.5){ const sc = ac(b) + 0.5*ac(b/2) + 0.25*(b*2 <= 240 ? ac(b*2) : 0); if (sc > bs){ bs = sc; best = b; } }
+  if (!(bs > 0)) return 0;
+  let fb = best, fs = bs; for (let b = best - 0.5; b <= best + 0.5; b += 0.1){ const sc = ac(b) + 0.5*ac(b/2); if (sc > fs){ fs = sc; fb = b; } }
+  return Math.round(fb*10)/10;
+}
+/* lee el audio de un video para medir su tempo sin frenar la carga */
+async function bpmFromFile(p, file){
+  try { const buf = await ctx.decodeAudioData(await file.arrayBuffer()); const b = detectBpm(buf, p.start, p.end); if (p.file === file && b){ p.cbpm = b; shareBpm(pads.indexOf(p)); if (pads[sel] && (pads[sel] === p || pads[sel].link === pads.indexOf(p))) paintClipInfo(); save(); } } catch (e) {}
+}
+function shareBpm(i){ if (i < 0 || !pads[i].cbpm) return; pads.forEach((q, j) => { if (j !== i && q.link === i && q.kind) q.cbpm = pads[i].cbpm; }); }
 function guessBpm(dur){ if (!(dur > 0.4)) return 0; let b = 0; [1, 2, 4, 8, 16, 32, 64, 128].forEach(n => { const x = n*60/dur; if (x >= 78 && x < 156) b = x; }); return Math.round(b*10)/10; }
 function guessNote(buf){
   const d = buf.getChannelData(0), sr = buf.sampleRate, n = Math.min(8192, d.length); if (n < 2048) return -1;
@@ -1488,11 +1511,12 @@ async function loadFile(i, file, knownDur){
       const dur = isFinite(v.duration) ? v.duration : (knownDur || 0);
       const ch = videoChain(v), node = ch.node, g = ch.g;
       disposeMedia(p);
-      Object.assign(p, {kind:'video', video:v, vnode:node, vgain:g, url, name, dur, file, demo:false, pitch:0, subs:null, start:0, end:1, crop:fileCrop.get(file) || null, vx:0, vy:0, vz:1, live:false, cbpm:guessBpm(dur), sync:false});
+      Object.assign(p, {kind:'video', video:v, vnode:node, vgain:g, url, name, dur, file, demo:false, pitch:0, subs:null, start:0, end:1, crop:fileCrop.get(file) || null, vx:0, vy:0, vz:1, live:false, cbpm:0, sync:false});
+      bpmFromFile(p, file);
     } else {
       const buf = await ctx.decodeAudioData(await file.arrayBuffer());
       disposeMedia(p);
-      Object.assign(p, {kind:'audio', buffer:buf, name, file, demo:false, pitch:0, subs:null, start:0, end:1, live:false, cbpm:buf.duration >= 1.5 ? guessBpm(buf.duration) : 0, sync:false});
+      Object.assign(p, {kind:'audio', buffer:buf, name, file, demo:false, pitch:0, subs:null, start:0, end:1, live:false, cbpm:detectBpm(buf), sync:false});
       if (buf.duration <= 6){ const nt = guessNote(buf); p.nt = nt >= 0; if (nt >= 0) p.root = nt; }
     }
   } catch (e) {
@@ -3983,6 +4007,7 @@ async function sepRun(i){
       await loadFile(j, wavFile(L, R, SR, base + ' · ' + SEP.names[k]));
       const q = pads[j]; q.name = base.slice(0, 16) + ' · ' + SEP.names[k];
       if (p.kind === 'video'){ q.link = i; q.lseg = [p.start, p.start + (b - a)/src.duration]; q.hold = !!p.hold; }
+      if (p.cbpm) q.cbpm = p.cbpm; /* los stems llevan el tempo del clip entero: medido en una sola pista saldría distinto */
       q.drive = p.drive; paintPad(j); made.push(SEP.names[k] + ' en el pad ' + (j + 1));
     }
     save(); paintPanel();
@@ -4144,7 +4169,12 @@ async function loadPad(i, s, seen){
     if (s.name && !p.demo) p.name = s.name;
   }
   p.vfx = Object.assign({}, s.vfx); p.afx = Object.assign({}, s.afx);
-  p.drive = i >= NPAD && !legacy ? s.drive === true : s.drive !== false; p.fxHit = FX.some(f => f.v && f.id === s.fxHit) ? s.fxHit : ''; p.look = LOOKS.some(x => x.id === s.look) ? s.look : ''; p.pan = clamp(+s.pan || 0, -1, 1); p.rev = !!s.rev; p.root = clamp(Math.round(+s.root || 0), 0, 11); p.vx = clamp(+s.vx || 0, -1, 1); p.vy = clamp(+s.vy || 0, -1, 1); p.vz = clamp(+s.vz || 1, 1, 4); if (p.kind && !p.demo){ if (+s.cbpm > 0) p.cbpm = clamp(+s.cbpm, 40, 240); p.sync = !!s.sync; } p.crop = s.crop && s.crop.w > 0.02 && s.crop.h > 0.02 ? {x:clamp(+s.crop.x || 0, 0, 1), y:clamp(+s.crop.y || 0, 0, 1), w:clamp(+s.crop.w, 0.02, 1), h:clamp(+s.crop.h, 0.02, 1)} : null;
+  p.drive = i >= NPAD && !legacy ? s.drive === true : s.drive !== false; p.fxHit = FX.some(f => f.v && f.id === s.fxHit) ? s.fxHit : ''; p.look = LOOKS.some(x => x.id === s.look) ? s.look : ''; p.pan = clamp(+s.pan || 0, -1, 1); p.rev = !!s.rev; p.root = clamp(Math.round(+s.root || 0), 0, 11); p.vx = clamp(+s.vx || 0, -1, 1); p.vy = clamp(+s.vy || 0, -1, 1); p.vz = clamp(+s.vz || 1, 1, 4); if (p.kind && !p.demo){ if (+s.cbpm > 0) p.cbpm = clamp(+s.cbpm, 40, 240); p.sync = !!s.sync;
+    /* proyectos viejos: si el tempo guardado era el adivinado por la duración, se vuelve a medir escuchando el clip */
+    const dl = p.buffer ? p.buffer.duration : p.dur;
+    const lk = Number.isInteger(s.link) && s.link >= 0 ? pads[s.link] : null;
+    if (lk && lk.kind && lk.cbpm && Math.abs(lk.cbpm - guessBpm(lk.dur || 0)) >= 0.06) p.cbpm = lk.cbpm;
+    else if (+s.cbpm > 0 && dl && Math.abs(+s.cbpm - guessBpm(dl)) < 0.06){ if (lk){} else if (p.buffer){ const b = detectBpm(p.buffer, p.start, p.end); if (b) p.cbpm = b; } else if (p.kind === 'video' && p.file) bpmFromFile(p, p.file); } } p.crop = s.crop && s.crop.w > 0.02 && s.crop.h > 0.02 ? {x:clamp(+s.crop.x || 0, 0, 1), y:clamp(+s.crop.y || 0, 0, 1), w:clamp(+s.crop.w, 0.02, 1), h:clamp(+s.crop.h, 0.02, 1)} : null;
   paintPad(i);
 }
 async function applyProject(d){
