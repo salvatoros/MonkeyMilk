@@ -46,7 +46,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ytwin{position:fixed;z-index:60;left:24px;top:110px;width:500px;max-width:calc(100vw - 32px);background:var(--panel,#17161a);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
 .ythead{display:flex;gap:6px;align-items:center;padding:6px;cursor:grab;background:var(--bg);border-bottom:1px solid var(--line)}
 .ythead input{flex:1;min-width:0;height:28px}.ythead .btn{white-space:nowrap;flex:none}
-.ybody{position:relative;aspect-ratio:16/9;background:#000}.ybody iframe,#ytPlayer{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ybody{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}.ybody iframe,#ytPlayer{position:absolute;left:0;right:0;top:-76px;width:100%;height:calc(100% + 152px);border:0}
 .ynote{position:absolute;inset:auto 0 0 0;margin:0;padding:8px 10px;font-size:12px;color:#cfcfd4;background:linear-gradient(transparent,rgba(0,0,0,.8));pointer-events:none}
 .ytwin.recording{outline:2px solid #ff3b30}
 .ybody iframe{pointer-events:auto}.ytwin.recording .ybody iframe{pointer-events:none}
@@ -4411,9 +4411,10 @@ async function ytCapture(){
   else toast('Listo. Mantén un pad: el video arranca solo y se guarda al soltar.' + (ytCrop ? '' : ' No muevas la ventana mientras grabas.'));
 }
 $('#ytRec').addEventListener('click', ytCapture);
-/* recorte del video de YouTube: por defecto quita la franja del título arriba y la de la barra abajo; se cambia arrastrando un recuadro */
-let ytBox = {x:0, y:0.13, w:1, h:0.74};
-try { const q = JSON.parse(localStorage.getItem('mm-ytcrop') || 'null'); if (q && q.w > 0.05 && q.h > 0.05) ytBox = q; } catch (e) {}
+/* el reproductor es más alto que la ventana: YouTube pone el título y su logo en franjas negras arriba y abajo,
+   y esas franjas quedan fuera de la vista, así que no salen en la grabación. El recuadro recorta lo que quieras además */
+let ytBox = {x:0, y:0, w:1, h:1};
+try { const q = JSON.parse(localStorage.getItem('mm-ytcrop') || 'null'); if (q && q.w > 0.05 && q.h > 0.05 && !(q.x === 0 && q.y === 0.13 && q.w === 1 && q.h === 0.74)) ytBox = q; } catch (e) {}
 function ytBoxPaint(){ const b = $('#ytCropBox'); b.style.left = ytBox.x*100 + '%'; b.style.top = ytBox.y*100 + '%'; b.style.width = ytBox.w*100 + '%'; b.style.height = ytBox.h*100 + '%'; }
 ytBoxPaint();
 async function ytApplyCrop(){
@@ -4518,9 +4519,14 @@ function holdStart(i, force){
   if (ytCap && ytP && ytReady){
     /* el pad le da play al video y la grabación empieza cuando YouTube ya está sonando, para no guardar un arranque en negro */
     const go = () => { if (recorder !== r || r.state !== 'inactive') return; clearTimeout(r._wait); r.start(); recT0 = performance.now(); ytPaint(); };
-    let st = -1; try { st = ytP.getPlayerState(); } catch (e) {}
+    /* arranca un poco antes y empieza a grabar justo donde estaba: así no sale el botón de pausa que YouTube muestra al dar play */
+    let t0 = 0; try { t0 = ytP.getCurrentTime() || 0; } catch (e) {}
+    const target = Math.max(t0, 0.9);
+    try { ytP.seekTo(Math.max(0, target - 0.9), true); } catch (e) {}
     ytBegin();
-    if (st === 1) go(); else { r._wait = setTimeout(go, 1500); const poll = () => { if (recorder !== r || r.state !== 'inactive') return; let s2 = -1; try { s2 = ytP.getPlayerState(); } catch (e) {} if (s2 === 1) go(); else setTimeout(poll, 40); }; poll(); }
+    r._wait = setTimeout(go, 3500);
+    const poll = () => { if (recorder !== r || r.state !== 'inactive') return; let s2 = -1, c = 0; try { s2 = ytP.getPlayerState(); c = ytP.getCurrentTime() || 0; } catch (e) {} if (s2 === 1 && c >= target - 0.03) go(); else setTimeout(poll, 15); };
+    poll();
   } else { r.start(); recT0 = performance.now(); }
   return true;
 }
