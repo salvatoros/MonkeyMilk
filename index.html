@@ -4710,7 +4710,7 @@ async function connectMidi(){
     const bind = () => {
       const names = [];
       m.inputs.forEach(inp => { inp.onmidimessage = onMidi; names.push(inp.name); });
-      if (names.length) setMidi('Conectada: ' + names.join(', '), true);
+      if (names.length) setMidi(names.some(n => /mikro/i.test(n)) ? 'Mikro conectada' : 'Conectada: ' + names.join(', '), true);
       else setMidi('MIDI listo. Conecta la Mikro y ponla en modo MIDI.');
     };
     bind(); m.onstatechange = bind;
