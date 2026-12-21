@@ -52,7 +52,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ybody iframe{pointer-events:auto}.ytwin.recording .ybody iframe,.ytwin.capturing .ybody iframe{pointer-events:none}
 .ycrop{position:absolute;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:1px dashed rgba(255,255,255,.7);z-index:2}
 .ycropui{position:absolute;inset:0;z-index:3;cursor:crosshair}
-.yctl{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--line);background:var(--bg)}
+#ytCuts{width:84px;text-align:center}.yctl{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--line);background:var(--bg)}
 .yctl input{flex:1;min-width:0}.yctl span{font:12px/1 var(--mono,ui-monospace,monospace);color:var(--dim);width:92px;text-align:right;white-space:nowrap}.yctl .btn{flex:none;white-space:nowrap}
 .credwin{position:fixed;z-index:61;left:50%;top:90px;transform:translateX(-50%);width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 130px);display:flex;flex-direction:column;background:var(--panel,#17161a);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
 .crhead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}.crhead b{flex:none}.crhead .dim{flex:1;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crhead .btn{flex:none;white-space:nowrap}
@@ -664,7 +664,7 @@ body:has(#rack:not([hidden])) #drawerTab{display:none}
 <div class="ytwin" id="ytWin" hidden role="dialog" aria-label="YouTube dentro de MonkeyMilk">
   <div class="ythead" id="ytHead"><input id="ytUrl" type="text" placeholder="Pega el link de YouTube" aria-label="Link de YouTube"><button class="btn sm" id="ytOpen">Abrir</button><button class="btn sm" id="ytCropBtn" title="Elige qué parte del video se graba, sin el título ni la barra">Recortar</button><button class="btn sm rec" id="ytRec" disabled>Grabar este video</button><button class="btn sm" id="ytClose" aria-label="Cerrar">×</button></div>
   <div class="ybody" id="ytBody"><div id="ytPlayer"></div><div class="ycrop" id="ytCropBox" aria-hidden="true"></div><div class="ycropui" id="ytCropUi" hidden></div><p class="ynote" id="ytNote">Pega un link y pulsa Abrir. Luego Grabar este video: al mantener un pad, el video arranca solo y se pausa al soltar.</p></div>
-  <div class="yctl"><button class="btn sm" id="ytPlay" aria-label="Reproducir o pausar">▶</button><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="Posición del video"><span id="ytTime">0:00 / 0:00</span><button class="btn sm" id="ytCredBtn">Créditos</button></div>
+  <div class="yctl"><button class="btn sm" id="ytPlay" aria-label="Reproducir o pausar">▶</button><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="Posición del video"><span id="ytTime">0:00 / 0:00</span><button class="btn sm" id="ytCuts" title="Graba seguido dentro del pad elegido; cada pad que tocas marca dónde empieza su corte">En cortes</button><button class="btn sm" id="ytCredBtn">Créditos</button></div>
 </div>
       <p class="note" id="capNote">Para samplear de YouTube: pulsa Grabar de pestaña y elige la pestaña del video.</p>
       <div class="padwrap"><div class="pads" id="pads"></div><div class="bank" id="bank" hidden></div></div>
@@ -1274,7 +1274,7 @@ function openBank(i){
   el.style.setProperty('--oy', ((r.top + r.height/2 - w.top)/w.height*100).toFixed(1) + '%');
   for (let rr = 3; rr >= 0; rr--) for (let c = 0; c < 4; c++){
     const k = rr*4 + c, b = document.createElement('button');
-    if (k < p.subs.length){ b.className = 'spad'; b.textContent = String(k + 1); b.dataset.k = k; b.setAttribute('aria-label', 'Corte ' + (k + 1)); }
+    if (k < p.subs.length && p.subs[k]){ b.className = 'spad'; b.textContent = String(k + 1); b.dataset.k = k; b.setAttribute('aria-label', 'Corte ' + (k + 1)); }
     else if (k === 15){ b.className = 'spad exit'; b.textContent = 'Salir'; }
     else { b.className = 'spad off'; b.disabled = true; }
     if (!b.disabled){
@@ -1336,6 +1336,7 @@ function subHit(k, vel){
 }
 /* entrada única para pantalla, teclado y Mikro: i es la posición física del pad (0 a 15) */
 function hitDown(i, vel){
+  if (cutRec){ cutMark(i); return; }
   if (bank >= 0 && !(pads[bank].subs && pads[bank].subs.length)) closeBank();
   if (bank >= 0){
     if (i < pads[bank].subs.length) subHit(i, vel);
@@ -1348,6 +1349,7 @@ function hitDown(i, vel){
   trigger(i, vel);
 }
 function hitUp(i){
+  if (cutRec) return;
   if (bank >= 0){ stopArp(bank); if (pads[bank].hold) releasePad(bank); return; }
   holdEnd(i);
 }
@@ -2409,7 +2411,7 @@ function peekShow(i){
       if (peekPad !== i || !cv) return;
       const el = $('#peek'), c = el.querySelector('canvas'), r = p.el.getBoundingClientRect();
       c.getContext('2d').drawImage(cv, 0, 0);
-      el.querySelector('span').textContent = p.name + (p.kind === 'video' ? ' · video' : ' · audio') + (p.subs && p.subs.length ? ' · ' + p.subs.length + ' cortes' : '');
+      el.querySelector('span').textContent = p.name + (p.kind === 'video' ? ' · video' : ' · audio') + (p.subs && p.subs.length ? ' · ' + nSubs(p) + ' cortes' : '');
       el.hidden = false;
       const h = el.offsetHeight, top = r.top - h - 8 > 4 ? r.top - h - 8 : r.bottom + 8;
       el.style.left = clamp(r.left + r.width/2 - 86, 6, innerWidth - 178) + 'px'; el.style.top = top + 'px';
@@ -2426,7 +2428,7 @@ function paintPad(i){
   b.classList.toggle('own', !!over[pat][i]);
   b.querySelector('.m').classList.toggle('on', !!p.mute); b.querySelector('.s').classList.toggle('on', !!p.solo); b.querySelector('.r').classList.toggle('on', !!recorder && recPad === i);
   b.querySelector('.nm').textContent = p.kind ? p.name : p.fxHit ? 'FX ' + (FX.find(f => f.id === p.fxHit) || {}).name : 'vacío';
-  b.querySelector('.k').textContent = p.subs && p.subs.length ? p.subs.length + ' cortes' : p.demo ? 'demo' : p.kind === 'video' ? 'video' : p.kind ? 'audio' : '';
+  b.querySelector('.k').textContent = p.subs && p.subs.length ? nSubs(p) + ' cortes' : p.demo ? 'demo' : p.kind === 'video' ? 'video' : p.kind ? 'audio' : '';
   b.setAttribute('aria-label', pname(i) + (p.kind ? ': ' + p.name : ', vacío'));
 }
 for (let s = 0; s < 16; s++){
@@ -3859,7 +3861,7 @@ const CUT_RHY = [
 try { const v = parseFloat(localStorage.getItem('mm-cuts')); if (v >= 0 && v <= 1) $('#cutsAmt').value = v; } catch (e) {}
 $('#cutsAmt').addEventListener('change', e => { try { localStorage.setItem('mm-cuts', e.target.value); } catch (er) {} });
 function cutsRandom(i){
-  const p = pads[i], n = p.subs ? p.subs.length : 0;
+  const p = pads[i], idx = p.subs ? p.subs.map((c, k) => c ? k : -1).filter(k => k >= 0) : [], n = idx.length;
   if (n < 2){ toast('Este pad no tiene cortes. Usa "Cortar en pads" primero.'); return; }
   const t = clamp(+$('#cutsAmt').value || 0, 0, 1), rnd = m => Math.floor(Math.random()*m), one = a => a[rnd(a.length)];
   const lvl = t < 0.34 ? 0 : t < 0.7 ? 1 : 2;
@@ -3896,7 +3898,7 @@ function cutsRandom(i){
   const lastN = out[out.length - 1]; if (lastN && lvl > 0){ lastN[2] = Math.max(2, Math.min(4, total() - lastN[0])); lastN[4] = lvl === 2 ? (lastN[2] >= 4 ? 4 : lastN[2] >= 3 ? 3 : 2) : 2; }
   pushUndo();
   const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), C = CR(i), Q = RR(i); R.fill(0); L.fill(0); O.fill(0); S.fill(0); C.fill(0); Q.fill(0);
-  out.forEach(x => { if (x[0] < total()){ R[x[0]] = 2*(x[1] + 1) + x[3]; L[x[0]] = x[2]; Q[x[0]] = x[4]; } });
+  out.forEach(x => { if (x[0] < total()){ R[x[0]] = 2*(idx[x[1]] + 1) + x[3]; L[x[0]] = x[2]; Q[x[0]] = x[4]; } });
   rollSel = null; rollMulti = []; paintSteps(); if (typeof drawRoll === 'function' && !$('#rack').hidden) drawRoll(); save();
   toast('Frase ' + ['suave', 'media', 'intensa'][lvl] + ' con ' + new Set(out.map(x => x[1])).size + ' cortes de ' + pname(i).toLowerCase() + ' en el patrón ' + LET[pat] + '.');
 }
@@ -4031,8 +4033,8 @@ $('#slTrim').addEventListener('click', () => {
   const p = pads[sl.pad], a = sl.tA/sl.dur, b = Math.min(1, sl.tB/sl.dur); p.start = a; p.end = b;
   /* si el pad ya tenía cortes dentro, también quedan dentro del tramo nuevo */
   if (p.subs && p.subs.length){
-    const q = p.subs.map(c => ({start:Math.max(c.start, a), end:Math.min(c.end, b)})).filter(c => c.end - c.start > 0.005);
-    p.subs = q.length ? q : null;
+    const q = tidySubs(p.subs.map(c => c ? {start:Math.max(c.start, a), end:Math.min(c.end, b)} : null), 0.005);
+    p.subs = q;
   }
   $('#slicer').hidden = true; parkVideo(p); paintPad(sl.pad); paintPanel(); save();
   toast('Clip recortado: suena solo el tramo elegido' + (p.subs ? ', también dentro de sus cortes.' : '.'));
@@ -4072,7 +4074,7 @@ async function cleanCut(i){
     OWN_CMP.forEach(k => { if (!['start','end','subs','link','lseg','cbpm','sync'].includes(k)) q[k] = keep[k]; });
     q.cbpm = keep.cbpm; q.sync = keep.sync; q.start = 0; q.end = 1;
     const m = x => clamp((x - a)/(b - a), 0, 1);
-    q.subs = keep.subs ? keep.subs.map(c => ({start:m(c.start), end:m(c.end)})).filter(c => c.end - c.start > 0.003) : null; if (q.subs && !q.subs.length) q.subs = null;
+    q.subs = keep.subs ? tidySubs(keep.subs.map(c => c ? {start:m(c.start), end:m(c.end)} : null), 0.003) : null;
     pads.forEach((o, j) => { if (j !== i && o.link === i && o.lseg) o.lseg = [m(o.lseg[0]), m(o.lseg[1])]; });
     parkVideo(q); paintPad(i); if (i === sel) paintPanel(); save();
     toast('Listo: la imagen empieza donde cortaste. El clip completo sigue en Clips.');
@@ -4357,7 +4359,7 @@ function paintCap(){
     : 'Modo grabar apagado: los pads vuelven a tocar. Actívalo para grabar otro clip.';
 }
 function stopCapture(){
-  recStop();
+  if (cutRec) cutsStop(); else recStop();
   if (capStream) capStream.getTracks().forEach(t => t.stop());
   capStream = null; capVideo = null; armed = false; cropRect = null; cropping = false; if (ytCap){ ytCap = false; ytEnd(); } paintCap();
 }
@@ -4441,6 +4443,7 @@ async function ytCapture(){
   else toast('Listo. Mantén un pad: el video arranca solo y se guarda al soltar.' + (ytCrop ? '' : ' No muevas la ventana mientras grabas.'));
 }
 $('#ytRec').addEventListener('click', ytCapture);
+$('#ytCuts').addEventListener('click', cutsRecord);
 /* el reproductor es más alto que la ventana: YouTube pone el título y su logo en franjas negras arriba y abajo,
    y esas franjas quedan fuera de la vista, así que no salen en la grabación. El recuadro recorta lo que quieras además */
 let ytBox = {x:0, y:0, w:1, h:1};
@@ -4521,6 +4524,65 @@ function recStop(){
   recorder.stop();
 }
 let recLatch = false, capSess = 0;
+/* cortes que puede haber huecos: el corte del pad 5 puede existir sin el del pad 4 */
+const nSubs = p => p.subs ? p.subs.filter(Boolean).length : 0;
+function tidySubs(a, min){ const q = a.map(c => c && c.end - c.start > min ? c : null); while (q.length && !q[q.length - 1]) q.pop(); return q.some(Boolean) ? q : null; }
+/* grabar en cortes, como en una MPC: YouTube suena seguido y todo se graba dentro del pad elegido.
+   Cada pad que tocas marca dónde empieza su corte, y el corte dura hasta que tocas el siguiente */
+let cutRec = null;
+function cutMark(i){
+  const c = cutRec; if (!c) return;
+  if (!c.on){ toast('Espera: arranca en un momento.'); return; }
+  if (i >= NPAD){ toast('Los cortes van en los 16 pads de arriba.'); return; }
+  const t = (performance.now() - c.t0)/1000; c.marks.push({k:i, t});
+  const q = pads[i]; q.lit = 1; q.visT = performance.now();
+  toast('Corte ' + (i + 1) + ' desde ' + t.toFixed(1) + ' s');
+}
+async function cutsRecord(){
+  if (cutRec){ cutsStop(); return; }
+  if (!ytReady){ toast('Abre primero un video de YouTube.'); return; }
+  if (!ytCap) await ytCapture();
+  if (!ytCap || !capStream || recorder){ return; }
+  const i = sel < NPAD ? sel : 0, type = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  let r; try { r = new MediaRecorder(capStream, type ? {mimeType:type, videoBitsPerSecond:6000000, videoKeyFrameIntervalDuration:250} : {videoKeyFrameIntervalDuration:250}); } catch (e) { toast('Este navegador no pudo grabar la pestaña.'); return; }
+  const c = cutRec = {pad:i, r, chunks:[], marks:[], on:false, t0:0, cr:cropRect ? {x:cropRect.x, y:cropRect.y, w:cropRect.w, h:cropRect.h} : null};
+  r.ondataavailable = e => { if (e.data && e.data.size) c.chunks.push(e.data); };
+  r.onstop = () => cutsDone(c);
+  recorder = r; recPad = i; recLatch = true; paintPad(i); cutsPaint();
+  let t0 = 0; try { t0 = ytP.getCurrentTime() || 0; } catch (e) {}
+  const PRE = 1.8, target = Math.max(t0, PRE);
+  try { ytP.seekTo(Math.max(0, target - PRE), true); } catch (e) {}
+  ytBegin();
+  const go = () => { if (cutRec !== c || c.on) return; clearTimeout(c.wait); r.start(250); c.t0 = performance.now(); c.on = true; c.yt0 = target; ytPaint(); toast('Grabando en el pad ' + (i + 1) + '. Toca pads para marcar cortes; pulsa Terminar al final.'); };
+  c.wait = setTimeout(go, 5000);
+  const poll = () => { if (cutRec !== c || c.on) return; let s2 = -1, ct = 0; try { s2 = ytP.getPlayerState(); ct = ytP.getCurrentTime() || 0; } catch (e) {} if (s2 === 1 && ct >= target - 0.03) go(); else setTimeout(poll, 15); };
+  poll();
+}
+function cutsStop(){
+  const c = cutRec; if (!c) return;
+  if (!c.on){ clearTimeout(c.wait); cutRec = null; recorder = null; recPad = -1; recLatch = false; ytEnd(); paintPad(c.pad); cutsPaint(); return; }
+  c.dur = (performance.now() - c.t0)/1000; c.r.stop();
+}
+function cutsDone(c){
+  /* al terminar, los pads vuelven a sonar normal (no quedan listos para grabar encima de lo que hiciste) */
+  cutRec = null; recorder = null; recPad = -1; recLatch = false; armed = false; paintCap(); ytEnd(); paintPad(c.pad); cutsPaint();
+  const dur = c.dur || 0;
+  if (dur < 0.3 || !c.chunks.length){ toast('Muy corto. Graba al menos un instante.'); return; }
+  let cred = null; try { const vd = ytP.getVideoData() || {}; cred = {id:vd.video_id || '', title:vd.title || '', author:vd.author || '', url:vd.video_id ? 'https://youtu.be/' + vd.video_id : '', src:'yt', t:[c.yt0 || 0, (c.yt0 || 0) + dur], pad:'pad ' + (c.pad + 1) + ' en ' + LET[pat]}; } catch (e) {}
+  const i = c.pad; ownHere(i);
+  Promise.resolve(loadFile(i, new File([new Blob(c.chunks, {type:'video/webm'})], 'Sample ' + (i + 1) + '.webm', {type:'video/webm'}), dur)).then(() => {
+    const p = pads[i]; if (p.kind !== 'video') return;
+    p.crop = c.cr; keepCrop(p.file, c.cr);
+    const ms = c.marks.filter(m => m.t < dur - 0.05).sort((a, b) => a.t - b.t), sub = [];
+    ms.forEach((m, j) => { const e = j + 1 < ms.length ? ms[j + 1].t : dur; if (e - m.t > 0.03) sub[m.k] = {start:clamp(m.t/dur, 0, 1), end:clamp(e/dur, 0, 1)}; });
+    for (let k = 0; k < sub.length; k++) if (!sub[k]) sub[k] = null;
+    p.subs = sub.length ? tidySubs(sub, 0.001) : null;
+    if (cred) credLog(cred);
+    paintPad(i); if (i === sel) paintPanel(); save();
+    toast(p.subs ? nSubs(p) + ' cortes guardados dentro del pad ' + (i + 1) + '. Tócalo para entrar.' : 'Grabado en el pad ' + (i + 1) + ', sin cortes: toca pads mientras grabas para marcarlos.');
+  });
+}
+function cutsPaint(){ const b = $('#ytCuts'); if (!b) return; b.classList.toggle('on', !!cutRec); b.textContent = cutRec ? 'Terminar' : 'En cortes'; }
 function holdStart(i, force){
   if ((!armed && !force) || !capStream || recorder || !window.MediaRecorder) return false;
   const type = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
@@ -5003,7 +5065,7 @@ $('#verNow').textContent = 'v' + VERS[0][0]; $('#verMark').textContent = 'v' + V
 VERS.forEach(v => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = 'v' + v[0] + ' · ' + v[1]; li.appendChild(b); li.appendChild(document.createTextNode(' ' + v[2])); $('#verList').appendChild(li); });
 $('#verBtn').addEventListener('click', () => { const l = $('#verList'); l.hidden = !l.hidden; $('#verBtn').setAttribute('aria-expanded', l.hidden ? 'false' : 'true'); if (!l.hidden) l.scrollIntoView({block:'nearest'}); });
 window.golpeDebug = () => ({level, layers: layers.length, look: activeLook().id, vt: pads.filter(p => p.video).map(p => +p.video.currentTime.toFixed(2))});
-window.golpeDebug.step = () => step; window.golpeDebug.row = i => patterns[pat][i]; window.golpeDebug.len = i => patterns[pat][N + i]; window.golpeDebug.semi = i => patterns[pat][3*N + i]; window.golpeDebug.subs = i => (pads[i].subs || []).map(c => c.start.toFixed(2) + '-' + c.end.toFixed(2)).join(' ');
+window.golpeDebug.step = () => step; window.golpeDebug.row = i => patterns[pat][i]; window.golpeDebug.len = i => patterns[pat][N + i]; window.golpeDebug.semi = i => patterns[pat][3*N + i]; window.golpeDebug.subs = i => (pads[i].subs || []).map(c => c ? c.start.toFixed(2) + '-' + c.end.toFixed(2) : '·').join(' ');
 window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[pat][k].filter(v => v != null).length).join(' '); window.golpeDebug.frame = i => [pads[i].vx, pads[i].vy, pads[i].vz].map(v => +(+v || 0).toFixed(2)).join(' ');
 window.golpeDebug.crop = (i, c) => { pads[i].crop = c; keepCrop(pads[i].file, c); paintPad(i); };
 window.golpeDebug.extra = () => JSON.stringify(extra); window.golpeDebug.peak = () => mPeak; window.golpeDebug.duck = () => duckBus ? duckBus.gain.value : -1;
