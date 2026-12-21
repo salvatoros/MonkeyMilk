@@ -49,7 +49,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ybody{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}.ybody iframe,#ytPlayer{position:absolute;left:0;right:0;top:-76px;width:100%;height:calc(100% + 152px);border:0}
 .ynote{position:absolute;inset:auto 0 0 0;margin:0;padding:8px 10px;font-size:12px;color:#cfcfd4;background:linear-gradient(transparent,rgba(0,0,0,.8));pointer-events:none}
 .ytwin.recording{outline:2px solid #ff3b30}
-.ybody iframe{pointer-events:auto}.ytwin.recording .ybody iframe{pointer-events:none}
+.ybody iframe{pointer-events:auto}.ytwin.recording .ybody iframe,.ytwin.capturing .ybody iframe{pointer-events:none}
 .ycrop{position:absolute;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:1px dashed rgba(255,255,255,.7);z-index:2}
 .ycropui{position:absolute;inset:0;z-index:3;cursor:crosshair}
 .yctl{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--line);background:var(--bg)}
@@ -4364,7 +4364,7 @@ function ytLoadApi(){
   ytApi.catch(() => { ytApi = null; });
   return ytApi;
 }
-function ytPaint(){ $('#ytRec').disabled = !ytReady; $('#ytRec').classList.toggle('on', ytCap); $('#ytRec').textContent = ytCap ? 'Dejar de grabar' : 'Grabar este video'; $('#ytWin').classList.toggle('recording', !!(recorder && ytCap)); }
+function ytPaint(){ $('#ytRec').disabled = !ytReady; $('#ytRec').classList.toggle('on', ytCap); $('#ytRec').textContent = ytCap ? 'Dejar de grabar' : 'Grabar este video'; $('#ytWin').classList.toggle('capturing', !!ytCap); $('#ytWin').classList.toggle('recording', !!(recorder && ytCap)); }
 async function ytOpen(){
   const u = $('#ytUrl').value, id = ytId(u);
   if (!id){ toast('Ese link no parece de YouTube. Copia el link del video desde la barra de direcciones.'); return; }
@@ -4521,10 +4521,10 @@ function holdStart(i, force){
     const go = () => { if (recorder !== r || r.state !== 'inactive') return; clearTimeout(r._wait); r.start(); recT0 = performance.now(); ytPaint(); };
     /* arranca un poco antes y empieza a grabar justo donde estaba: así no sale el botón de pausa que YouTube muestra al dar play */
     let t0 = 0; try { t0 = ytP.getCurrentTime() || 0; } catch (e) {}
-    const target = Math.max(t0, 0.9);
-    try { ytP.seekTo(Math.max(0, target - 0.9), true); } catch (e) {}
+    const PRE = 1.8, target = Math.max(t0, PRE);
+    try { ytP.seekTo(Math.max(0, target - PRE), true); } catch (e) {}
     ytBegin();
-    r._wait = setTimeout(go, 3500);
+    r._wait = setTimeout(go, 5000);
     const poll = () => { if (recorder !== r || r.state !== 'inactive') return; let s2 = -1, c = 0; try { s2 = ytP.getPlayerState(); c = ytP.getCurrentTime() || 0; } catch (e) {} if (s2 === 1 && c >= target - 0.03) go(); else setTimeout(poll, 15); };
     poll();
   } else { r.start(); recT0 = performance.now(); }
