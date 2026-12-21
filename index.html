@@ -4605,6 +4605,8 @@ async function connectMidi(){
   }
 }
 $('#midiBtn').addEventListener('click', connectMidi);
+/* si Chrome ya dio permiso de MIDI antes, la Mikro se conecta sola al abrir la página, sin tener que pulsar el botón */
+try { if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({name:'midi', sysex:false}).then(st => { if (st.state === 'granted' && !midi) connectMidi(); }).catch(() => {}); } catch (e) {}
 /* calibrar: se golpean los 16 pads en orden y cada nota queda ligada a su pad, mande lo que mande la Mikro */
 let calib = -1;
 function paintCalib(){
