@@ -740,7 +740,7 @@ body:has(#rack:not([hidden])) #drawerTab{display:none}
           <button class="btn" id="slApply">Repartir en pads</button>
           <button class="btn" id="slClose">Cerrar</button>
         </div>
-        <p class="note">Las líneas naranjas marcan cada corte: arrástralas para moverlas, toca la onda para poner una y toca una línea para quitarla. Arrastra los bordes verdes para recortar el inicio o el final. Guardar dentro del pad los deja como pads internos; Repartir los pone en los pads siguientes.</p>
+        <p class="note">Las líneas verdes marcan cada corte: arrástralas para moverlas, toca la onda para poner una y toca una línea para quitarla. Arrastra los bordes blancos para recortar el inicio o el final. Guardar dentro del pad los deja como pads internos; Repartir los pone en los pads siguientes.</p>
       </div>
       <label class="f">Nombre <input id="padNameIn" type="text" maxlength="24" placeholder="Nombre del clip" aria-label="Nombre del clip"></label>
       <label class="f">Volumen <input id="padVol" type="range" min="0" max="1.2" step="0.01"></label>
@@ -3743,7 +3743,7 @@ function drawWave(){
   x.fillStyle = 'rgba(15,14,18,0.72)'; x.fillRect(0, 0, ax, h); x.fillRect(bx, 0, w - bx, h);
   x.fillStyle = '#a6e22e'; x.font = '11px sans-serif';
   cs.forEach((c, k) => { const px = Math.round(c[0]/sl.dur*w); if (k) x.fillRect(px - 1, 0, 2, h); x.fillText(String(k + 1), px + 5, 12); });
-  x.fillStyle = '#b6ff3a'; [ax, bx].forEach((px, k) => { px = clamp(px, 2, w - 2); x.fillRect(px - 2, 0, 4, h); x.fillRect(k ? px - 9 : px, h/2 - 12, 9, 24); });
+  x.fillStyle = '#ededed'; [ax, bx].forEach((px, k) => { px = clamp(px, 2, w - 2); x.fillRect(px - 2, 0, 4, h); x.fillRect(k ? px - 9 : px, h/2 - 12, 9, 24); });
   $('#slInfo').textContent = cs.length + (cs.length === 1 ? ' corte · ' : ' cortes · ') + (sl.tB - sl.tA).toFixed(2) + ' s';
 }
 function calcMarks(){
@@ -3993,7 +3993,7 @@ $('#slTrim').addEventListener('click', () => {
   const p = pads[sl.pad]; p.start = sl.tA/sl.dur; p.end = Math.min(1, sl.tB/sl.dur);
   $('#slicer').hidden = true; paintPanel(); toast('Clip recortado: suena solo el tramo elegido.');
 });
-/* onda: arrastrar los bordes verdes recorta; las líneas naranjas se arrastran, se ponen con un toque y se quitan con otro */
+/* onda: arrastrar los bordes blancos recorta; las líneas verdes se arrastran, se ponen con un toque y se quitan con otro */
 let slDrag = null;
 const waveT = e => { const r = $('#wave').getBoundingClientRect(); return {t: clamp((e.clientX - r.left)/r.width, 0, 1)*sl.dur, tol: 9/r.width*sl.dur}; };
 function wavePick(e){
