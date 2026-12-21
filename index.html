@@ -532,6 +532,27 @@ input{caret-color:var(--hot)}
 #empty{color:var(--mute)}#empty:hover:not(:disabled){color:var(--rec);border-color:color-mix(in oklab,var(--rec) 50%,var(--line2))}
 .panel>.row:first-child{margin-bottom:2px}
 .ptab>label.f,.ptab>.f{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:12px;align-items:center;font-size:11px;color:var(--mute)}
+/* secuenciador: superficies neutras; el color del pad queda en un punto, como su luz */
+.rl{background:var(--panel);color:var(--fg);position:relative;padding-left:22px}
+.rl::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--c)}
+.rl.sel{background:var(--raise);border-color:var(--line2);box-shadow:inset 2px 0 0 var(--hot)}
+.step.on{background:#e6e6e3;border-color:#e6e6e3}
+.step.ph{outline:2px solid var(--hot);outline-offset:1px}
+.rc.ph{box-shadow:inset 0 0 0 2px var(--hot)}
+.seqgrp{display:grid;gap:4px}
+.seqgrp .gl{font-size:11px;line-height:16px;color:var(--mute)}
+.seqrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px;align-items:center}
+.seqrow input{width:auto!important;height:28px}
+.songrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.songrow #expMode{grid-column:span 2}.songrow #exp{grid-column:span 2}
+/* barra del secuenciador grande en una sola línea: los patrones se desplazan si no caben */
+.rackbar{flex-wrap:nowrap}
+.rackbar>*{flex:none}
+.rackbar #rackPats{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+.rackbar #rackPats::-webkit-scrollbar{display:none}
+.seqrow .btn,.songrow .btn,.songrow select{height:28px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* con el secuenciador grande abierto, la pestaña de la biblioteca no tapa los nombres de las filas */
+body:has(#rack:not([hidden])) #drawerTab{display:none}
 /* los botones sobre el video van sólidos para leerse sobre cualquier imagen */
 .stagebar{opacity:1}
 /* los patrones conservan su color: es información, no adorno */
@@ -648,24 +669,24 @@ input{caret-color:var(--hot)}
       <div class="drums" id="drums"></div>
     </section>
     <section class="box seq">
-      <div class="row">
-        <span class="row" id="pats"></span>
+      <div class="seqgrp"><span class="gl">Patrones</span><span class="row" id="pats"></span>
+      <div class="seqrow">
         <button class="btn" id="dup">Duplicar</button>
-        <input id="patName" type="text" maxlength="14" placeholder="Nombre: Intro, Coro…" aria-label="Nombre del patrón" style="width:150px" title="También puedes hacer doble clic en el botón de un patrón para nombrarlo">
+        <input id="patName" type="text" maxlength="14" placeholder="Nombre del patrón" aria-label="Nombre del patrón" title="También puedes hacer doble clic en el botón de un patrón para nombrarlo">
+        <button class="btn" id="clear">Borrar</button>
         <button class="btn pri" id="rackOpen">Abrir secuenciador</button>
-        <button class="btn" id="clear">Borrar patrón</button>
-      </div>
+      </div></div>
       <div class="steplabel">Pasos de <b id="stepName"></b></div>
       <div class="steps" id="steps"></div>
       <div class="row" id="navMain"></div>
-      <div class="row">
+      <div class="seqgrp"><span class="gl">Canción</span><div class="songrow">
         <button class="btn" id="songOn">Canción</button>
-        <button class="btn" id="songAdd">Añadir patrón</button>
-        <button class="btn" id="songIns" title="Pone el patrón actual justo antes de la parte elegida">Insertar antes</button>
+        <button class="btn" id="songAdd" title="Añade el patrón actual al final de la canción">Añadir</button>
+        <button class="btn" id="songIns" title="Pone el patrón actual justo antes de la parte elegida">Insertar</button>
         <button class="btn" id="songDel">Quitar</button>
         <select id="expMode" aria-label="Formato de exportación"><option value="v">Video</option><option value="a">Audio WAV</option></select>
-        <button class="btn" id="exp">Exportar canción</button>
-      </div>
+        <button class="btn" id="exp">Exportar</button>
+      </div></div>
       <div class="song" id="song"></div>
       <p class="note" id="songNote"></p>
     </section>
@@ -1535,7 +1556,7 @@ function thumbOf(c){
       v.addEventListener('error', end); setTimeout(end, 4000);
     } else {
       const draw = b => {
-        const d = b.getChannelData(0), spp = d.length/TW; x.fillStyle = '#ffb23e';
+        const d = b.getChannelData(0), spp = d.length/TW; x.fillStyle = '#a1a1a6';
         for (let i = 0; i < TW; i++){ let hi = 0; const a = Math.floor(i*spp), z = Math.min(d.length, Math.floor((i + 1)*spp)), st = Math.max(1, Math.floor((z - a)/60)); for (let j = a; j < z; j += st){ const m = Math.abs(d[j]); if (m > hi) hi = m; } const h = Math.max(1, hi*TH*0.9); x.fillRect(i, TH/2 - h/2, 1, h); }
         res(cv);
       };
@@ -2631,7 +2652,7 @@ function drawRoll(){
   for (let q = 0; q < T; q++) if (Math.floor((q % SL)/GRP) % 2 === 0){ x.fillStyle = 'rgba(255,255,255,0.045)'; x.fillRect(q*cw, RUL, cw, gh); x.fillRect(q*cw, vy, cw, VELH); }
   const si = rollPiano ? 12 : rows.indexOf(sel);
   if (rollPiano) rows.forEach((n, r) => { if (NOTE[(((n + (pads[sel].root || 0)) % 12) + 12) % 12].length > 1){ x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, RUL + r*rh, W2, rh); } });
-  if (si >= 0){ x.globalAlpha = 0.12; x.fillStyle = color(pads[sel]); x.fillRect(0, RUL + si*rh, W2, rh); x.globalAlpha = 1; }
+  if (si >= 0){ x.globalAlpha = 0.06; x.fillStyle = '#ffffff'; x.fillRect(0, RUL + si*rh, W2, rh); x.globalAlpha = 1; }
   x.fillStyle = 'rgba(0,0,0,0.3)'; for (let r = 1; r <= rows.length; r++) x.fillRect(0, RUL + r*rh - 1, W2, 1);
   x.font = '11px ' + (C('--ui') || 'sans-serif'); x.textBaseline = 'middle';
   for (let q = 0; q <= T; q++){
@@ -2642,7 +2663,7 @@ function drawRoll(){
   }
   x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(0, vy + Math.round(VELH/2), W2, 1);
   (rollPiano ? [sel] : rows).forEach((i, r) => {
-    const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), col = color(pads[i]);
+    const R = patterns[pat][i], L = LR(i), O = OR(i), S = SR(i), col = i === sel ? '#e6e6e3' : '#8b8b91';
     for (let q = 0; q < T; q++){
       const v = R[q]; if (!v) continue;
       const y = RUL + (rollPiano ? 12 - clamp(S[q], -12, 12) : r)*rh;
@@ -2655,7 +2676,7 @@ function drawRoll(){
       if (!rollPiano && cho && CHORDS[cho] && nw > 30 && !S[q] && stSub(v) < 0){ x.fillStyle = '#17161a'; x.fillText(CHORDS[cho][0].slice(0, 5), nx + 4, y + rh/2); }
       if (stSub(v) >= 0 && nw > 12){ x.fillStyle = '#17161a'; x.fillText(String(stSub(v) + 1), nx + 5, y + rh/2); }
       else if (!rollPiano && S[q] && nw > 20){ x.fillStyle = '#17161a'; x.fillText(semiTxt(S[q]), nx + 4, y + rh/2); }
-      if ((rollSel && rollSel.i === i && rollSel.q === q) || inMulti(i, q)){ x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.strokeRect(nx + 1.5, y + 2.5, nw - 1, rh - 6); }
+      if ((rollSel && rollSel.i === i && rollSel.q === q) || inMulti(i, q)){ x.fillStyle = C('--hot'); x.fillRect(nx + 1, y + 2, nw, rh - 5); x.strokeStyle = C('--hot'); x.lineWidth = 1.5; x.strokeRect(nx + 1.5, y + 2.5, nw - 1, rh - 6); }
       if (i === sel && !laneKey){
         const bh = Math.max(3, stVel(v)*(VELH - 10)), bw = Math.max(4, Math.min(cw - 3, 12));
         x.fillStyle = col; x.fillRect(nx + 1, vy + VELH - bh - 2, bw, bh);
@@ -2675,7 +2696,7 @@ function drawRoll(){
   }
   if (rollDrag && rollDrag.mode === 'box' && rollDrag.moved){ const b = rollDrag; x.fillStyle = 'rgba(182,255,58,0.12)'; x.strokeStyle = '#b6ff3a'; x.lineWidth = 1; x.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); x.strokeRect(b.x0 + 0.5, b.y0 + 0.5, b.x1 - b.x0, b.y1 - b.y0); }
   x.fillStyle = C('--hot'); x.beginPath(); x.moveTo(cue*cw - 5, 2); x.lineTo(cue*cw + 6, 2); x.lineTo(cue*cw + 0.5, 12); x.fill();
-  if (uiStep >= 0 && uiStep < T){ x.fillStyle = 'rgba(255,178,62,0.16)'; x.fillRect(uiStep*cw, RUL, cw, H2 - RUL); x.fillStyle = C('--hot'); x.fillRect(uiStep*cw, 0, 2, H2); }
+  if (uiStep >= 0 && uiStep < T){ x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(uiStep*cw, RUL, cw, H2 - RUL); x.fillStyle = C('--hot'); x.fillRect(uiStep*cw, 0, 2, H2); }
 }
 function rollInfo(){
   const n = rollSel, el = $('#rackInfo');
@@ -3655,13 +3676,13 @@ function startExport(){
     r.start(1000); expRec = r;
   }
   exporting = true; if (song.length) songOn = true;
-  $('#exp').textContent = 'Terminar exportación'; $('#exp').classList.add('on');
+  $('#exp').textContent = 'Terminar'; $('#exp').classList.add('on');
   togglePlay();
   toast(song.length ? 'Grabando la canción completa. Se detiene sola al final.' : 'Grabando. Toca lo que quieras y pulsa Terminar exportación.');
 }
 function finishExport(){
   if (!exporting) return;
-  exporting = false; $('#exp').textContent = 'Exportar canción'; $('#exp').classList.remove('on');
+  exporting = false; $('#exp').textContent = 'Exportar'; $('#exp').classList.remove('on');
   if (wavOn){ wavOn = false; download(wavBlob(), (projName || 'MonkeyMilk') + '.wav'); wavL = []; wavR = []; }
   if (expRec && expRec.state !== 'inactive') expRec.stop();
   expRec = null;
@@ -3706,7 +3727,7 @@ function drawWave(){
   }
   const cs = slCuts(), ax = sl.tA/sl.dur*w, bx = sl.tB/sl.dur*w;
   x.fillStyle = 'rgba(15,14,18,0.72)'; x.fillRect(0, 0, ax, h); x.fillRect(bx, 0, w - bx, h);
-  x.fillStyle = '#ffb23e'; x.font = '11px sans-serif';
+  x.fillStyle = C('--hot'); x.font = '11px sans-serif';
   cs.forEach((c, k) => { const px = Math.round(c[0]/sl.dur*w); if (k) x.fillRect(px - 1, 0, 2, h); x.fillText(String(k + 1), px + 5, 12); });
   x.fillStyle = '#b6ff3a'; [ax, bx].forEach((px, k) => { px = clamp(px, 2, w - 2); x.fillRect(px - 2, 0, 4, h); x.fillRect(k ? px - 9 : px, h/2 - 12, 9, 24); });
   $('#slInfo').textContent = cs.length + (cs.length === 1 ? ' corte · ' : ' cortes · ') + (sl.tB - sl.tA).toFixed(2) + ' s';
