@@ -669,6 +669,23 @@ input[type=range]{accent-color:#c2c2c1}
 #fxPre{flex:0 1 150px;min-width:0}
 #fxPreName{width:auto !important;flex:1 1 60px;min-width:0}
 #fxPreSave,#fxPreDel{flex:none;white-space:nowrap}
+
+/* ===== tambores: misma cara de plugin que el master, con una rejilla de golpes */
+.tamb{left:calc(50% - 360px);top:120px;width:720px}
+.tbgrid{display:grid;gap:4px;padding:10px}
+.tbr{display:grid;grid-template-columns:96px 22px 1fr;align-items:center;gap:8px}
+.tbr b{font-size:12px;font-weight:500;color:var(--dim);white-space:nowrap}
+.tbr .tbm{width:22px;height:22px;padding:0;border-radius:6px;font-size:10px}
+.tbcells{display:grid;gap:3px}
+.tbc{height:24px;border-radius:6px;border:1px solid rgba(0,0,0,.6);background:linear-gradient(180deg,#26262a,#1c1c1f);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);cursor:pointer;padding:0}
+.tbc.beat{background:linear-gradient(180deg,#2e2e33,#222226)}
+.tbc.v1{background:linear-gradient(180deg,color-mix(in oklab,var(--hot) 45%,#26262a),color-mix(in oklab,var(--hot) 30%,#18181a))}
+.tbc.v2{background:linear-gradient(180deg,var(--hot),color-mix(in oklab,var(--hot) 70%,#000));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 8px color-mix(in oklab,var(--hot) 45%,transparent)}
+.tbc.now{outline:2px solid #f7f4ef;outline-offset:-2px}
+.tbrow{grid-template-columns:.8fr 1.4fr 1fr 1fr}
+.tbbpm{display:flex;flex-direction:column;align-items:center;gap:4px;width:auto !important}
+.tbbpm input{display:block !important;position:static !important;opacity:1 !important;width:64px !important;height:28px !important;text-align:center;font-family:var(--num);pointer-events:auto !important}
+.tamb .mfoot .mmsg{flex:1;margin:0;min-height:0}
 </style>
 
 <header class="top">
@@ -708,7 +725,7 @@ input[type=range]{accent-color:#c2c2c1}
       <span class="chip" id="midiTxt">Sin Mikro</span>
       <button class="btn" id="midiBtn">Conectar Mikro</button>
       <button class="btn" id="calib">Calibrar pads</button>
-      <button class="btn" id="stageBtn" title="Abre una ventana solo con el video, para el proyector o la segunda pantalla">Escenario</button><button class="btn" id="mstBtn" title="Masterizador: escucha la mezcla y la deja lista para publicar">Master</button>
+      <button class="btn" id="stageBtn" title="Abre una ventana solo con el video, para el proyector o la segunda pantalla">Escenario</button><button class="btn" id="tbBtn" title="Tambores venezolanos: un motor de percusión aparte con los ritmos de la costa">Tambores</button><button class="btn" id="mstBtn" title="Masterizador: escucha la mezcla y la deja lista para publicar">Master</button>
     </span>
     <span class="grp right">
       <button class="btn" id="undo" disabled>Deshacer</button>
@@ -759,6 +776,24 @@ input[type=range]{accent-color:#c2c2c1}
         <button class="btn" id="ytBtn" title="Abre YouTube dentro de MonkeyMilk: al grabar en un pad, el video arranca y se pausa solo">YouTube aquí</button>
       </div>
       <div class="sepbox" id="sepBox" hidden role="status" aria-live="polite"><span id="sepTxt">Separando…</span><i><b id="sepBar"></b></i><button class="btn sm" id="sepStop">Cancelar</button></div>
+<div class="mst tamb" id="tbWin" hidden role="dialog" aria-label="Tambores">
+  <div class="mhead" id="tbHead">
+    <button class="mpow on" id="tbOn" aria-label="Encender o apagar los tambores" title="Encender o apagar"></button>
+    <b class="mname">Monkey<span>Tambó</span></b>
+    <select id="tbRhy" aria-label="Ritmo"></select>
+    <button class="btn sm" id="tbSync" title="Suena junto con el Play del proyecto y a su tempo">Con el proyecto</button>
+    <button class="btn sm tbtn" id="tbPlay" aria-label="Tocar los tambores solos">▶</button>
+    <button class="btn sm" id="tbClose" aria-label="Cerrar">×</button>
+  </div>
+  <div class="mscreen tbgrid" id="tbGrid" aria-label="Patrón de los tambores"></div>
+  <div class="mrow tbrow">
+    <div class="mmod"><h4>Tempo propio</h4><div class="mk"><label class="kf tbbpm"><input id="tbBpm" type="number" min="60" max="220" step="1" aria-label="Tempo propio"><span>BPM</span></label></div></div>
+    <div class="mmod"><h4>Toque</h4><div class="mk" id="tbkFeel"></div></div>
+    <div class="mmod"><h4>Sala</h4><div class="mk" id="tbkRoom"></div></div>
+    <div class="mmod"><h4>Salida</h4><div class="mk" id="tbkOut"></div></div>
+  </div>
+  <div class="mfoot"><span class="mmsg" id="tbMsg">Toca una celda para poner o quitar un golpe; tócala otra vez para acentuarlo.</span><button class="btn sm" id="tbReset">Original</button></div>
+</div>
 <div class="mst" id="mstWin" hidden role="dialog" aria-label="Masterizador">
   <div class="mhead" id="mstHead">
     <button class="mpow on" id="mstOn" aria-label="Encender o apagar el masterizador" title="Encender o apagar"></button>
@@ -1019,7 +1054,7 @@ let autos = goodAutos(store.autos);
 /* modo DJ: estado de los dos decks y del crossfader */
 const dj = {on:false, x:0.5, cue:'off', d:[{pad:-1, cue:false, f:0, vol:1, roll:null}, {pad:-1, cue:false, f:0, vol:1, roll:null}]};
 /* ajustes sueltos del proyecto: texto encima, pad que dispara el sidechain, volumen general, perillas de la Mikro */
-function goodExtra(e){ e = e && typeof e === 'object' ? e : {}; const cc = {}; if (e.cc && typeof e.cc === 'object') Object.keys(e.cc).forEach(k => { if (/^\d+$/.test(k) && typeof e.cc[k] === 'string') cc[k] = e.cc[k]; }); return {ts: typeof e.ts === 'string' && /^[a-z]{2,8}$/.test(e.ts) ? e.ts : 'bold', ta: typeof e.ta === 'string' && /^[a-z0-9]{2,8}$/.test(e.ta) ? e.ta : 'pulse', pn: Array.from({length:NP}, (_, k) => Array.isArray(e.pn) && typeof e.pn[k] === 'string' ? e.pn[k].slice(0, 14) : ''), tr: typeof e.tr === 'string' && /^[a-z]{2,8}$/.test(e.tr) ? e.tr : '', text: typeof e.text === 'string' ? e.text.slice(0, 60) : '', sc: e.sc >= 0 && e.sc < N ? Math.round(e.sc) : (legacy ? 0 : NPAD), vol: typeof e.vol === 'number' ? clamp(e.vol, 0, 1.2) : 1, cc, cred: Array.isArray(e.cred) ? e.cred.filter(c => c && typeof c === 'object').slice(0, 300).map(c => ({id: typeof c.id === 'string' ? c.id.slice(0, 20) : '', title: String(c.title || '').slice(0, 160), author: String(c.author || '').slice(0, 100), url: String(c.url || '').slice(0, 300), src: c.src === 'tab' ? 'tab' : 'yt', t: Array.isArray(c.t) ? c.t.filter(x => Array.isArray(x) && x.length === 2).slice(0, 40).map(x => [+x[0] || 0, +x[1] || 0]) : [], pads: Array.isArray(c.pads) ? c.pads.slice(0, 40).map(String) : [], at: +c.at || 0})) : [], mst: goodMst(e.mst)}; }
+function goodExtra(e){ e = e && typeof e === 'object' ? e : {}; const cc = {}; if (e.cc && typeof e.cc === 'object') Object.keys(e.cc).forEach(k => { if (/^\d+$/.test(k) && typeof e.cc[k] === 'string') cc[k] = e.cc[k]; }); return {ts: typeof e.ts === 'string' && /^[a-z]{2,8}$/.test(e.ts) ? e.ts : 'bold', ta: typeof e.ta === 'string' && /^[a-z0-9]{2,8}$/.test(e.ta) ? e.ta : 'pulse', pn: Array.from({length:NP}, (_, k) => Array.isArray(e.pn) && typeof e.pn[k] === 'string' ? e.pn[k].slice(0, 14) : ''), tr: typeof e.tr === 'string' && /^[a-z]{2,8}$/.test(e.tr) ? e.tr : '', text: typeof e.text === 'string' ? e.text.slice(0, 60) : '', sc: e.sc >= 0 && e.sc < N ? Math.round(e.sc) : (legacy ? 0 : NPAD), vol: typeof e.vol === 'number' ? clamp(e.vol, 0, 1.2) : 1, cc, cred: Array.isArray(e.cred) ? e.cred.filter(c => c && typeof c === 'object').slice(0, 300).map(c => ({id: typeof c.id === 'string' ? c.id.slice(0, 20) : '', title: String(c.title || '').slice(0, 160), author: String(c.author || '').slice(0, 100), url: String(c.url || '').slice(0, 300), src: c.src === 'tab' ? 'tab' : 'yt', t: Array.isArray(c.t) ? c.t.filter(x => Array.isArray(x) && x.length === 2).slice(0, 40).map(x => [+x[0] || 0, +x[1] || 0]) : [], pads: Array.isArray(c.pads) ? c.pads.slice(0, 40).map(String) : [], at: +c.at || 0})) : [], mst: goodMst(e.mst), tamb: goodTamb(e.tamb)}; }
 function goodMst(m){ if (!m || typeof m !== 'object') return null; const o = {on: m.on !== false}; [['lo',-6,6],['mid',-6,6],['hi',-6,6],['glue',0,1],['punch',0,1],['tape',0,1],['wide',0,2],['drive',-10,14],['ceil',-3,0]].forEach(([k, a, b]) => { if (typeof m[k] === 'number') o[k] = clamp(m[k], a, b); }); if (['bal','loud','warm','open'].includes(m.style)) o.style = m.style; if (['-14','-11','-9','-16'].includes(String(m.target))) o.target = String(m.target); return o; }
 let extra = goodExtra(store.extra);
 const autoTouch = {}; let autoUndoT = 0;
@@ -1859,6 +1894,7 @@ function tick(){
   }
 }
 function haltSeq(){
+  if (TB && TB.run && extra.tamb && extra.tamb.sync) tbStop();
   playing = false; paused = false; clearInterval(timer); uiStep = -1; songPos = -1; step = -1;
   if (queued >= 0){ const k = queued; queued = -1; setPat(k); }
   paintPlay();
@@ -1889,6 +1925,7 @@ function togglePlay(){
     else { step = (songOn && song.length ? 0 : Math.min(cue, total() - 1)) - 1; firstBar = true; songPos = -1; }
     barStart = nextTime - (step + 1)*60/bpm/4;
     timer = setInterval(tick, 25); tick();
+    if (extra.tamb && extra.tamb.sync && extra.tamb.on){ tbStop(); tbStart(nextTime); }
   }
   paintPlay();
   paintSteps(); paintSong();
@@ -4770,6 +4807,110 @@ $('#mstReset').addEventListener('click', () => { const S = mstSet(); MST_K.forEa
   h.addEventListener('pointermove', e => { if (!d) return; w.style.left = clamp(e.clientX - d[0], 0, innerWidth - 160) + 'px'; w.style.top = clamp(e.clientY - d[1], 0, innerHeight - 50) + 'px'; });
   h.addEventListener('pointerup', () => { d = null; });
 })();
+
+/* ===== MonkeyTambó: motor de tambores aparte, con los ritmos de la costa venezolana.
+   Los patrones salieron de escuchar el video que pasó Salva (golpes graves, medios y maracas, compás a compás).
+   Los sonidos se fabrican aquí mismo: parches con sus modos, golpes tapados, palos en la madera y maracas */
+const TB_RHY = [{"n":"Cumboto","bpm":153.0,"sub":3,"v":{"bajo":[1,0,2,0,1,2,1,0,1,0,0,0],"tapao":[0,0,0,0,0,0,0,1,0,1,0,1],"repique":[0,0,2,0,0,2,0,0,0,0,0,0],"palos":[2,0,1,2,0,1,2,0,1,2,0,1],"maracas":[1,1,1,1,1,2,1,1,1,1,1,1]}},{"n":"Quichimba","bpm":155.5,"sub":4,"v":{"bajo":[1,0,0,0,0,1,1,1,0,0,2,0,0,1,2,0],"tapao":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"repique":[0,0,0,0,0,0,2,0,0,0,2,0,0,2,2,2],"palos":[2,0,1,1,0,1,0,1,2,0,1,1,0,1,0,1],"maracas":[2,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2]}},{"n":"Caraballeda","bpm":124.5,"sub":3,"v":{"bajo":[1,0,2,0,1,0,0,1,2,0,0,1],"tapao":[0,1,0,0,0,0,0,0,0,0,0,0],"repique":[0,0,2,2,0,0,2,0,2,2,0,0],"palos":[2,0,1,2,0,1,2,0,1,2,0,1],"maracas":[2,1,2,1,2,1,2,1,1,1,1,1]}},{"n":"Aragüa","bpm":81.5,"sub":4,"v":{"bajo":[2,0,1,0,2,0,0,0,2,0,2,0,1,0,2,0],"tapao":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"repique":[2,0,2,0,0,0,2,0,2,0,0,0,0,0,2,0],"palos":[2,0,1,1,0,1,0,1,2,0,1,1,0,1,0,1],"maracas":[1,1,2,1,1,1,2,1,1,1,2,1,1,1,2,1]}},{"n":"Veleño","bpm":178.0,"sub":3,"v":{"bajo":[1,0,2,0,2,2,1,0,1,0,1,2],"tapao":[0,0,0,0,0,0,0,0,0,1,0,0],"repique":[0,0,2,0,0,0,0,0,0,0,0,0],"palos":[2,0,1,2,0,1,2,0,1,2,0,1],"maracas":[1,1,2,1,1,1,1,1,1,1,1,2]}},{"n":"San Millán","bpm":159.0,"sub":4,"v":{"bajo":[1,0,0,0,0,0,2,0,1,0,2,0,0,0,2,1],"tapao":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"repique":[0,0,0,0,0,0,2,0,0,0,0,2,0,0,0,0],"palos":[2,0,1,1,0,1,0,1,2,0,1,1,0,1,0,1],"maracas":[1,1,2,1,1,1,2,1,1,1,1,1,1,1,1,2]}},{"n":"Sangueo","bpm":108.0,"sub":4,"v":{"bajo":[1,0,2,0,0,1,2,0,0,0,2,0,0,0,0,0],"tapao":[0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,0],"repique":[2,0,0,0,0,0,2,0,2,0,0,0,0,0,0,0],"palos":[2,0,1,1,0,1,0,1,2,0,1,1,0,1,0,1],"maracas":[2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}},{"n":"Tarma","bpm":136.0,"sub":3,"v":{"bajo":[1,0,2,0,0,0,2,1,2,0,1,0],"tapao":[0,0,0,0,0,1,0,0,0,0,0,0],"repique":[0,0,0,0,0,0,2,2,0,0,2,0],"palos":[2,0,1,2,0,1,2,0,1,2,0,1],"maracas":[1,2,1,2,2,1,2,1,1,1,2,1]}},{"n":"Patanemo","bpm":135.0,"sub":3,"v":{"bajo":[1,0,0,0,0,0,2,0,0,0,0,2],"tapao":[0,1,0,0,0,0,0,0,0,0,1,0],"repique":[0,0,0,0,2,0,0,0,0,0,0,0],"palos":[2,0,1,2,0,1,2,0,1,2,0,1],"maracas":[1,1,1,1,1,1,2,1,1,1,1,1]}},{"n":"Macizón (Perra)","bpm":73.5,"sub":4,"v":{"bajo":[0,0,0,2,0,1,0,1,0,0,0,2,0,1,0,1],"tapao":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"repique":[0,0,0,2,0,2,0,2,0,0,0,0,0,0,0,0],"palos":[2,0,1,1,0,1,0,1,2,0,1,1,0,1,0,1],"maracas":[1,1,1,2,1,2,1,2,1,1,1,1,1,1,1,1]}}];
+const TB_V = [['bajo','Cumaco'],['tapao','Tapao'],['repique','Repique'],['palos','Palos'],['maracas','Maracas']];
+const tbS = () => { if (!extra.tamb) extra.tamb = {on:true, sync:true, r:0, vol:0.8, feel:0.35, hum:0.3, room:0.25, mute:{}, pats:{}}; return extra.tamb; };
+function goodTamb(t){ if (!t || typeof t !== 'object') return null; const o = {on:t.on !== false, sync:t.sync !== false, r:Math.max(0, Math.min(9, Math.round(+t.r || 0))), vol:clamp(+t.vol || 0.8, 0, 1.2), feel:clamp(t.feel == null ? 0.35 : +t.feel, 0, 1), hum:clamp(t.hum == null ? 0.3 : +t.hum, 0, 1), room:clamp(t.room == null ? 0.25 : +t.room, 0, 1), mute:{}, pats:{}, bpm:{}};
+  const VK = ['bajo','tapao','repique','palos','maracas'];   /* aquí no se usa TB_V: esto corre antes de que exista */
+  VK.forEach(k => { if (t.mute && t.mute[k]) o.mute[k] = true; });
+  if (t.pats && typeof t.pats === 'object') Object.keys(t.pats).forEach(r => { const P = t.pats[r]; if (P && typeof P === 'object' && /^\d+$/.test(r)){ o.pats[r] = {}; VK.forEach(k => { if (Array.isArray(P[k])) o.pats[r][k] = P[k].slice(0, 16).map(v => [0, 1, 2].includes(v) ? v : 0); }); } });
+  if (t.bpm && typeof t.bpm === 'object') Object.keys(t.bpm).forEach(r => { if (/^\d+$/.test(r) && +t.bpm[r] >= 60 && +t.bpm[r] <= 220) o.bpm[r] = +t.bpm[r]; });
+  return o; }
+const tbPat = () => { const S = tbS(), R = TB_RHY[S.r]; return (S.pats && S.pats[S.r]) || R.v; };
+let TB = null;
+function tbInit(){
+  if (TB) return TB; initAudio();
+  TB = {out:ctx.createGain(), wet:ctx.createGain(), rev:ctx.createConvolver(), run:false, k:0, next:0, timer:0, noise:null};
+  TB.rev.buffer = impulse(0.9); TB.out.connect(bus); TB.out.connect(rbus); TB.out.connect(TB.wet);   /* también a rbus: así los visuales bailan con los tambores */ TB.wet.connect(TB.rev); TB.rev.connect(bus);
+  const n = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1; TB.noise = n;
+  tbApply(); return TB;
+}
+function tbApply(){ if (!TB) return; const S = tbS(), t = ctx.currentTime; TB.out.gain.setTargetAtTime(S.on ? S.vol*0.45 : 0, t, 0.02); TB.wet.gain.setTargetAtTime(S.room*0.6, t, 0.05); }
+/* --- sonidos --- */
+function tbNoise(t, dur, type, f, q, g0, dec, dest){
+  const s = ctx.createBufferSource(); s.buffer = TB.noise; s.playbackRate.value = 0.8 + Math.random()*0.4;
+  const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q || 1;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, t + dec);
+  s.connect(b); b.connect(g); g.connect(dest); s.start(t, Math.random()*0.5, dur); s.stop(t + dur + 0.02);
+}
+/* un parche: tono que cae un poco al golpear y modos inarmónicos de una membrana (1, 1,59, 2,14, 2,30, 2,65) */
+function tbSkin(t, f0, dec, g0, bright, dest){
+  const modes = [[1, 1], [1.59, 0.5*bright], [2.14, 0.32*bright], [2.3, 0.22*bright], [2.65, 0.16*bright]];
+  modes.forEach(([r, a], i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = f0*r*(1 + (Math.random() - 0.5)*0.01);
+    o.frequency.setValueAtTime(f*(i ? 1.04 : 1.35), t); o.frequency.exponentialRampToValueAtTime(f, t + 0.035);
+    const dd = dec/(1 + i*0.9);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0*a, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0006, t + dd);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dd + 0.03);
+  });
+}
+const TB_SND = {
+  bajo:(t, v, d) => { tbSkin(t, 70, 0.7, 0.9*v, 0.7, d); tbNoise(t, 0.14, 'lowpass', 900, 0.7, 0.35*v, 0.12, d); tbNoise(t, 0.3, 'bandpass', 520, 3, 0.18*v, 0.25, d); },
+  tapao:(t, v, d) => { tbSkin(t, 180, 0.12, 0.5*v, 1, d); tbNoise(t, 0.1, 'bandpass', 1200, 1, 0.6*v, 0.08, d); },
+  repique:(t, v, d) => { tbSkin(t, 260, 0.42, 0.55*v, 1.25, d); tbNoise(t, 0.08, 'bandpass', 1800, 0.8, 0.5*v, 0.06, d); tbNoise(t, 0.4, 'bandpass', 780, 4, 0.16*v, 0.32, d); },
+  palos:(t, v, d) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(1150 + Math.random()*60, t); g.gain.setValueAtTime(0.5*v, t); g.gain.exponentialRampToValueAtTime(0.0006, t + 0.045); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.06); tbNoise(t, 0.03, 'bandpass', 2200, 6, 0.6*v, 0.025, d); },
+  maracas:(t, v, d) => { tbNoise(t - 0.012, 0.02, 'bandpass', 6500, 0.8, 0.08*v, 0.018, d); tbNoise(t, 0.09, 'highpass', 5200, 0.6, 0.32*v, 0.07, d); }
+};
+/* --- reloj propio, a tiempo con el proyecto si está "Con el proyecto" --- */
+function tbStepDur(){ const S = tbS(), R = TB_RHY[S.r], n = tbPat().bajo.length; return S.sync && playing ? 60/bpm*4/n : 60/((S.bpm && S.bpm[S.r]) || R.bpm)/R.sub; }
+function tbStart(at){ tbInit(); if (TB.run) return; TB.run = true; TB.k = 0; TB.next = Math.max(ctx.currentTime + 0.03, at || 0); TB.timer = setInterval(tbTick, 25); tbTick(); tbPaint(); }
+function tbStop(){ if (!TB || !TB.run) return; TB.run = false; clearInterval(TB.timer); tbPaint(); tbNow(-1); }
+function tbTick(){
+  const S = tbS(), P = tbPat(), R = TB_RHY[S.r], n = P.bajo.length;
+  while (TB.next < ctx.currentTime + 0.12){
+    const st = TB.k % n, sd = tbStepDur();
+    /* sabor: la segunda y tercera nota de cada grupo se corren un poco, como cuando se toca a mano */
+    const pos = st % R.sub, push = S.feel*sd*(R.sub === 3 ? (pos === 1 ? 0.12 : pos === 2 ? 0.06 : 0) : (pos % 2 ? 0.18 : 0));
+    TB_V.forEach(([k]) => { const v = P[k][st]; if (!v || S.mute[k]) return; const jt = (Math.random() - 0.5)*S.hum*0.014, vel = (v === 2 ? 1 : (k === 'maracas' ? 0.35 : 0.55))*(1 - S.hum*0.25*Math.random()); TB_SND[k](Math.max(ctx.currentTime, TB.next + push + jt), vel, TB.out); });
+    const when = TB.next, step = st; setTimeout(() => tbNow(step), Math.max(0, (when - ctx.currentTime)*1000));
+    TB.next += sd; TB.k++;
+  }
+}
+function tbNow(st){ document.querySelectorAll('#tbGrid .tbc.now').forEach(c => c.classList.remove('now')); if (st >= 0 && !$('#tbWin').hidden) document.querySelectorAll('#tbGrid .tbc[data-s="' + st + '"]').forEach(c => c.classList.add('now')); }
+/* --- ventana --- */
+function tbPaint(){
+  const S = tbS(), R = TB_RHY[S.r], P = tbPat(), n = P.bajo.length, g = $('#tbGrid');
+  $('#tbRhy').value = S.r; $('#tbOn').classList.toggle('on', S.on); $('#tbSync').classList.toggle('on', S.sync);
+  $('#tbPlay').classList.toggle('on', !!(TB && TB.run && !(S.sync && playing))); $('#tbPlay').textContent = TB && TB.run && !(S.sync && playing) ? '■' : '▶';
+  $('#tbBpm').value = (S.bpm && S.bpm[S.r]) || R.bpm; $('#tbBpm').disabled = S.sync && playing;
+  g.innerHTML = '';
+  TB_V.forEach(([k, name]) => {
+    const row = document.createElement('div'); row.className = 'tbr';
+    const b = document.createElement('b'); b.textContent = name;
+    const m = document.createElement('button'); m.className = 'btn tbm' + (S.mute[k] ? ' on' : ''); m.textContent = 'M'; m.setAttribute('aria-label', 'Silenciar ' + name);
+    m.addEventListener('click', () => { S.mute[k] = !S.mute[k]; if (!S.mute[k]) delete S.mute[k]; save(); tbPaint(); });
+    const cells = document.createElement('div'); cells.className = 'tbcells'; cells.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
+    for (let i = 0; i < n; i++){ const c = document.createElement('button'); c.className = 'tbc v' + P[k][i] + (i % R.sub === 0 ? ' beat' : ''); c.dataset.s = i; c.setAttribute('aria-label', name + ' paso ' + (i + 1));
+      c.addEventListener('click', () => { const Q = tbEdit(); Q[k][i] = (Q[k][i] + 1) % 3; save(); tbPaint(); if (Q[k][i]){ tbInit(); TB_SND[k](ctx.currentTime + 0.01, Q[k][i] === 2 ? 1 : 0.55, TB.out); } });
+      cells.appendChild(c); }
+    row.appendChild(b); row.appendChild(m); row.appendChild(cells); g.appendChild(row);
+  });
+}
+function tbEdit(){ const S = tbS(); if (!S.pats[S.r]){ const o = {}; TB_V.forEach(([k]) => { o[k] = TB_RHY[S.r].v[k].slice(); }); S.pats[S.r] = o; } return S.pats[S.r]; }
+TB_RHY.forEach((r, i) => { const o = document.createElement('option'); o.value = i; o.textContent = (i + 1) + '. ' + r.n; $('#tbRhy').appendChild(o); });
+[['tbkFeel','feel','Sabor'],['tbkFeel','hum','Humano'],['tbkRoom','room','Sala'],['tbkOut','vol','Volumen']].forEach(([box, key, lab]) => {
+  const l = document.createElement('label'); l.className = 'kf'; const kn = document.createElement('span'); kn.className = 'kn'; const sp = document.createElement('span'); sp.textContent = lab;
+  const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0; inp.max = key === 'vol' ? 1.2 : 1; inp.step = 0.01; inp.id = 'tb-' + key; inp.value = tbS()[key];
+  inp.addEventListener('input', () => { tbS()[key] = +inp.value; tbApply(); save(); });
+  l.appendChild(kn); l.appendChild(sp); l.appendChild(inp); $('#' + box).appendChild(l); knobify(inp);
+});
+$('#tbBtn').addEventListener('click', () => { tbInit(); const w = $('#tbWin'); w.hidden = !w.hidden; $('#tbBtn').classList.toggle('on', !w.hidden); tbPaint(); });
+$('#tbClose').addEventListener('click', () => { $('#tbWin').hidden = true; $('#tbBtn').classList.remove('on'); });
+$('#tbOn').addEventListener('click', () => { const S = tbS(); S.on = !S.on; tbApply(); save(); tbPaint(); });
+$('#tbSync').addEventListener('click', () => { const S = tbS(); S.sync = !S.sync; save(); if (playing){ if (S.sync) tbStart(nextTime); else tbStop(); } tbPaint(); });
+$('#tbPlay').addEventListener('click', () => { const S = tbS(); if (S.sync && playing) return; if (TB && TB.run) tbStop(); else tbStart(); });
+$('#tbRhy').addEventListener('change', () => { const S = tbS(); S.r = +$('#tbRhy').value; save(); tbPaint(); $('#tbMsg').textContent = TB_RHY[S.r].n + ': ' + (TB_RHY[S.r].sub === 3 ? 'en tresillos, 12 golpes por compás.' : '16 golpes por compás.') + ' Toca una celda para cambiarla.'; });
+$('#tbBpm').addEventListener('change', () => { const S = tbS(); S.bpm = S.bpm || {}; S.bpm[S.r] = clamp(+$('#tbBpm').value || TB_RHY[S.r].bpm, 60, 220); save(); });
+$('#tbReset').addEventListener('click', () => { const S = tbS(); delete S.pats[S.r]; if (S.bpm) delete S.bpm[S.r]; save(); tbPaint(); });
+(() => { const w = $('#tbWin'), h = $('#tbHead'); let d = null;
+  h.addEventListener('pointerdown', e => { if (e.target.closest('input,button,select')) return; d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!d) return; w.style.left = clamp(e.clientX - d[0], 0, innerWidth - 160) + 'px'; w.style.top = clamp(e.clientY - d[1], 0, innerHeight - 50) + 'px'; });
+  h.addEventListener('pointerup', () => { d = null; });
+})();
 async function ytCapture(){
   if (ytCap){ stopCapture(); return; }
   if (capStream) stopCapture();
@@ -5428,6 +5569,8 @@ $('#verNow').textContent = 'v' + VERS[0][0]; $('#verMark').textContent = 'v' + V
 VERS.forEach(v => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = 'v' + v[0] + ' · ' + v[1]; li.appendChild(b); li.appendChild(document.createTextNode(' ' + v[2])); $('#verList').appendChild(li); });
 $('#verBtn').addEventListener('click', () => { const l = $('#verList'); l.hidden = !l.hidden; $('#verBtn').setAttribute('aria-expanded', l.hidden ? 'false' : 'true'); if (!l.hidden) l.scrollIntoView({block:'nearest'}); });
 window.golpeDebug = () => ({level, layers: layers.length, look: activeLook().id, vt: pads.filter(p => p.video).map(p => +p.video.currentTime.toFixed(2))});
+window.golpeDebug.grabar = ms => new Promise(res => { const r = new MediaRecorder(recDest.stream), ch = []; r.ondataavailable = e => ch.push(e.data); r.onstop = async () => { const u8 = new Uint8Array(await new Blob(ch).arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); res(btoa(s)); }; r.start(); setTimeout(() => r.stop(), ms); });
+window.golpeDebug.tamb = () => TB ? {run:TB.run, k:TB.k, next:+TB.next.toFixed(2), now:+ctx.currentTime.toFixed(2), st:ctx.state, g:TB.out.gain.value, level} : null;
 window.golpeDebug.step = () => step; window.golpeDebug.row = i => patterns[pat][i]; window.golpeDebug.len = i => patterns[pat][N + i]; window.golpeDebug.semi = i => patterns[pat][3*N + i]; window.golpeDebug.subs = i => (pads[i].subs || []).map(c => c ? c.start.toFixed(2) + '-' + c.end.toFixed(2) : '·').join(' ');
 window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[pat][k].filter(v => v != null).length).join(' '); window.golpeDebug.frame = i => [pads[i].vx, pads[i].vy, pads[i].vz].map(v => +(+v || 0).toFixed(2)).join(' ');
 window.golpeDebug.crop = (i, c) => { pads[i].crop = c; keepCrop(pads[i].file, c); paintPad(i); };

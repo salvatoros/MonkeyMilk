@@ -166,6 +166,18 @@ En el pad elegido, el menú **Sugerir que pegue…** escribe una **Melodía**, *
 - **Encuadrar** mueve y acerca el video del pad elegido: arrastra, usa la rueda, y doble clic para centrar. El formato del video puede ser 16:9, 9:16 (móvil), 1:1 o 4:5.
 - **Escenario** abre una ventana solo con la imagen, para un proyector o una segunda pantalla.
 
+### Tambores venezolanos
+
+**Tambores**, en la barra de arriba, abre **MonkeyTambó**, un motor de percusión aparte con su propia ventana. Trae 10 ritmos de tambor de la costa: Cumboto, Quichimba, Caraballeda, Aragüa, Veleño, San Millán, Sangueo, Tarma, Patanemo y Macizón (Perra).
+
+- Cinco voces fabricadas en el programa: **Cumaco** (el grave), **Tapao** (golpe seco), **Repique** (el agudo), **Palos** (en la madera) y **Maracas**.
+- **Con el proyecto** suena con el Play y al tempo del proyecto. Si lo apagas, ▶ lo toca solo, a su **tempo propio**.
+- Toca una celda para poner un golpe y otra vez para acentuarlo; una tercera lo quita. **M** silencia una voz y **Original** devuelve el ritmo como venía.
+- **Sabor** corre un poco las notas de cada grupo, como cuando se toca a mano. **Humano** varía la fuerza y el tiempo. **Sala** da ambiente.
+- Suena por la mezcla general, así que pasa por los efectos y el master, sale al exportar y mueve los visuales.
+
+Los patrones se sacaron escuchando un video de estos ritmos; son una aproximación para tocar, no una transcripción exacta.
+
 ### Masterizador
 
 **Master**, en la barra de arriba, abre **MonkeyMaster**, una ventana con cara de plugin para dejar la canción lista para publicar.

@@ -4,6 +4,8 @@ Las versiones también se ven dentro del programa, en el pie de página.
 
 ## v1.8 · 21 dic 2026
 
+**MonkeyTambó**, un motor de tambores venezolanos aparte, con ventana propia: 10 ritmos de la costa (Cumboto, Quichimba, Caraballeda, Aragüa, Veleño, San Millán, Sangueo, Tarma, Patanemo y Macizón), cinco voces sintetizadas, rejilla editable, sabor, humano y sala, y a tiempo con el proyecto.
+
 **MonkeyMaster**, un masterizador con ventana propia tipo plugin: escucha la mezcla y ajusta solo el ecualizador, el pegamento, la cinta, el estéreo y el limitador hasta el volumen elegido (−14, −11, −9 o −16 LUFS), con espectro, medidores y A/B.
 
 **Efectos más ricos**, inspirados en los que trae FL Studio: Pasa altos, Graves, Brillo, Bits, Compresor, Chorus, Phaser, Auto‑pan y Estéreo, generales y por pad. La reverb es estéreo con pre‑retardo, las repeticiones del delay pierden agudos y hay cinco presets nuevos.
