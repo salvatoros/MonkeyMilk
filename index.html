@@ -352,7 +352,7 @@ select{padding-right:4px}
 /* nada cambia de ancho al cambiar su texto */
 #midiTxt,#autoTxt,#fileLink,#stageBtn,#calib,#learn,#ccLearn,#scSrc,#autoClr,#detach,#own,#rollMode,#midiBtn,#clipInfo{display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;vertical-align:middle;flex:none}
 #midiTxt{width:210px}#autoTxt{width:150px}#fileLink{width:112px}#stageBtn{width:124px}#calib{width:190px}#midiBtn{width:124px}
-#learn{width:172px}#ccLearn{width:186px}#scSrc{width:206px}#autoClr{width:216px}#detach{width:74px}#own{width:128px}#rollMode{width:138px}#clipInfo{width:150px;text-align:left}
+#learn{width:172px}#ccLearn{width:186px}#scSrc{width:206px}#autoClr{width:148px}#detach{width:74px}#own{width:128px}#rollMode{width:138px}#clipInfo{width:150px;text-align:left}
 #projName{width:170px}#projList{width:190px}
 /* columnas con el mismo fondo y cajas que no saltan */
 @media(min-width:1240px){
@@ -686,6 +686,17 @@ input[type=range]{accent-color:#c2c2c1}
 .tbbpm{display:flex;flex-direction:column;align-items:center;gap:4px;width:auto !important}
 .tbbpm input{display:block !important;position:static !important;opacity:1 !important;width:64px !important;height:28px !important;text-align:center;font-family:var(--num);pointer-events:auto !important}
 .tamb .mfoot .mmsg{flex:1;margin:0;min-height:0}
+
+/* ===== voz a notas */
+.pz{left:calc(50% - 250px);top:150px;width:500px}
+.pzscreen{display:flex;flex-direction:column;gap:8px;padding:12px}
+.pznote{display:flex;align-items:baseline;gap:12px}
+.pznote b{font-family:var(--serif,serif);font-weight:400;font-size:54px;line-height:1;color:var(--hot);min-width:2.6em}
+.pznote span{font-family:var(--num);font-size:12px;color:var(--mute)}
+.pzmeter{position:relative;height:8px;border-radius:9999px;background:#0b0b0d;box-shadow:inset 0 1px 2px rgba(0,0,0,.8);overflow:hidden}
+.pzmeter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#3a5a10,var(--hot))}
+.pzmeter s{position:absolute;top:-2px;bottom:-2px;width:2px;background:#f7f4ef;opacity:.7}
+.pzrow{grid-template-columns:1.3fr 1fr .7fr}
 </style>
 
 <header class="top">
@@ -776,6 +787,24 @@ input[type=range]{accent-color:#c2c2c1}
         <button class="btn" id="ytBtn" title="Abre YouTube dentro de MonkeyMilk: al grabar en un pad, el video arranca y se pausa solo">YouTube aquí</button>
       </div>
       <div class="sepbox" id="sepBox" hidden role="status" aria-live="polite"><span id="sepTxt">Separando…</span><i><b id="sepBar"></b></i><button class="btn sm" id="sepStop">Cancelar</button></div>
+<div class="mst pz" id="pzWin" hidden role="dialog" aria-label="Voz a notas">
+  <div class="mhead" id="pzHead">
+    <button class="mpow" id="pzOn" aria-label="Escuchar la entrada" title="Escuchar la entrada"></button>
+    <b class="mname">Monkey<span>Pitch</span></b>
+    <select id="pzIn" aria-label="Entrada"><option value="">Entrada por defecto</option></select>
+    <button class="btn sm" id="pzClose" aria-label="Cerrar">×</button>
+  </div>
+  <div class="mscreen pzscreen">
+    <div class="pznote"><b id="pzNote">–</b><span id="pzHz">Pulsa el botón redondo y canta o toca una nota</span></div>
+    <div class="pzmeter"><i id="pzLvl"></i><s id="pzGate"></s></div>
+    <p class="mmsg" id="pzMsg">Toca el pad <b id="pzPad">–</b>. Con ● grabando y el proyecto sonando, lo que toques queda escrito como notas.</p>
+  </div>
+  <div class="mrow pzrow">
+    <div class="mmod"><h4>Detección</h4><div class="mk" id="pzkDet"></div></div>
+    <div class="mmod"><h4>Notas</h4><div class="mk" id="pzkNote"></div></div>
+    <div class="mmod"><h4>Escuchar</h4><div class="mk" id="pzkMon"></div></div>
+  </div>
+</div>
 <div class="mst tamb" id="tbWin" hidden role="dialog" aria-label="Tambores">
   <div class="mhead" id="tbHead">
     <button class="mpow on" id="tbOn" aria-label="Encender o apagar los tambores" title="Encender o apagar"></button>
@@ -906,7 +935,7 @@ input[type=range]{accent-color:#c2c2c1}
       <label class="f">Volumen <input id="padVol" type="range" min="0" max="1.2" step="0.01"></label>
       <label class="f">Inicio <input id="padStart" type="range" min="0" max="0.98" step="0.005"></label>
       <label class="f">Fin <input id="padEnd" type="range" min="0.02" max="1" step="0.005"></label>
-      <div class="row"><button class="btn" id="rev">Reversa</button><button class="btn" id="autoClr" disabled>Sin automatización</button></div>
+      <div class="row"><button class="btn" id="rev">Reversa</button><button class="btn" id="autoClr" disabled>Sin automatización</button><button class="btn" id="pzBtn" title="Canta o toca la guitarra y este pad sigue tus notas">Voz a notas</button></div>
       <div class="row"><label class="lab">BPM del clip <input id="padBpm" type="number" min="40" max="240" step="0.1" style="width:76px"></label><button class="btn" id="sync">Ajustar al tempo</button><span class="chip" id="clipInfo"></span></div>
       <div class="knobs">
         <label class="kf"><input id="padPitch" type="range" min="-24" max="24" step="1" data-def="0" data-bi="1"><span class="kn"></span><span id="pitchL">Tono 0</span></label>
@@ -2775,6 +2804,7 @@ function paintPanel(){
   $('#learn').textContent = learn === sel ? 'Golpea en la Mikro' : 'Pad de la Mikro';
 }
 function select(i){
+  if (document.getElementById('pzWin') && !document.getElementById('pzWin').hidden) setTimeout(pzPadName, 0);
   if (i === sel) return;
   const old = sel; sel = i; learn = null; $('#slicer').hidden = true; $('#lib').hidden = true; $('#clipMenu').hidden = true;
   paintPad(old); paintPad(i); paintPanel(); paintSteps();
@@ -3865,7 +3895,7 @@ document.addEventListener('input', e => {
 });
 function paintAuto(){
   const n = Object.keys(autos[pat]).filter(k => k.startsWith(sel + ':')).length, b = $('#autoClr');
-  b.disabled = !n; b.textContent = n ? 'Borrar automatización (' + n + (n === 1 ? ' perilla)' : ' perillas)') : 'Sin automatización';
+  b.disabled = !n; b.textContent = n ? 'Borrar autom. (' + n + ')' : 'Sin automatización'; b.title = n ? 'Borra la automatización de ' + n + (n === 1 ? ' perilla' : ' perillas') + ' de este pad' : '';
 }
 $('#autoClr').addEventListener('click', () => { pushUndo(); Object.keys(autos[pat]).forEach(k => { if (k.startsWith(sel + ':')) delete autos[pat][k]; }); save(); paintAuto(); });
 function panText(v){ return Math.abs(v) < 0.03 ? 'Pan centro' : 'Pan ' + (v < 0 ? 'izq ' : 'der ') + Math.round(Math.abs(v)*100); }
@@ -4911,6 +4941,85 @@ $('#tbReset').addEventListener('click', () => { const S = tbS(); delete S.pats[S
   h.addEventListener('pointermove', e => { if (!d) return; w.style.left = clamp(e.clientX - d[0], 0, innerWidth - 160) + 'px'; w.style.top = clamp(e.clientY - d[1], 0, innerHeight - 50) + 'px'; });
   h.addEventListener('pointerup', () => { d = null; });
 })();
+
+/* ===== voz a notas (como el Pitch to MIDI de la MPC 3.11): escucha una entrada, encuentra la nota que suena
+   con el método YIN y hace sonar el pad elegido siguiendo esa nota. Una nota a la vez, como un sinte mono */
+const NOTE_N = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
+const PZ = {on:false, st:null, src:null, an:null, mon:null, buf:null, timer:0, note:-1, cand:-1, candN:0, quiet:0, pad:-1, rec:null, sens:0.35, glide:0.4, oct:0, hear:0};
+function yin(b, sr){
+  const n = b.length >> 1, d = new Float32Array(n); let run = 0; d[0] = 1;
+  for (let tau = 1; tau < n; tau++){ let s = 0; for (let i = 0; i < n; i++){ const x = b[i] - b[i + tau]; s += x*x; } run += s; d[tau] = s*tau/(run || 1); }
+  const lo = Math.floor(sr/1100), hi = Math.min(n - 2, Math.floor(sr/60));
+  for (let tau = lo; tau < hi; tau++) if (d[tau] < 0.15 && d[tau] < d[tau + 1]){ const a = d[tau - 1], c = d[tau + 1], den = a - 2*d[tau] + c; return [sr/(tau + (den ? (a - c)/(2*den) : 0)), 1 - d[tau]]; }
+  return [0, 0];
+}
+async function pzStart(){
+  initAudio(); if (PZ.on) return;
+  const id = $('#pzIn').value;
+  try { PZ.st = await navigator.mediaDevices.getUserMedia({audio:{deviceId:id ? {exact:id} : undefined, echoCancellation:false, noiseSuppression:false, autoGainControl:false}}); }
+  catch (e) { $('#pzMsg').textContent = 'No pude abrir la entrada: Chrome no dio permiso o no hay micrófono.'; return; }
+  PZ.src = ctx.createMediaStreamSource(PZ.st); PZ.an = ctx.createAnalyser(); PZ.an.fftSize = 2048; PZ.buf = new Float32Array(PZ.an.fftSize);
+  PZ.mon = ctx.createGain(); PZ.mon.gain.value = PZ.hear; PZ.src.connect(PZ.an); PZ.src.connect(PZ.mon); PZ.mon.connect(bus);
+  PZ.on = true; PZ.timer = setInterval(pzTick, 12); $('#pzOn').classList.add('on');
+  try { const ds = await navigator.mediaDevices.enumerateDevices(), sel = $('#pzIn'), cur = sel.value; sel.innerHTML = '<option value="">Entrada por defecto</option>'; ds.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default').forEach(d => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Entrada'; sel.appendChild(o); }); sel.value = cur; } catch (e) {}
+}
+function pzStop(){
+  if (!PZ.on) return; clearInterval(PZ.timer); pzOff();
+  try { PZ.src.disconnect(); PZ.mon.disconnect(); } catch (e) {} PZ.st.getTracks().forEach(t => t.stop());
+  PZ.on = false; $('#pzOn').classList.remove('on'); $('#pzNote').textContent = '–'; $('#pzLvl').style.width = '0';
+}
+const pzSemi = (note, p) => { let s = note - (60 + (p.root || 0)); while (s > 12) s -= 12; while (s < -12) s += 12; return s; };
+function pzOn(note, vel){
+  const i = sel, p = pads[i]; if (!p || !p.kind){ $('#pzMsg').textContent = 'Elige un pad con sonido (un sinte, un bajo o un sample afinado).'; return; }
+  const semi = pzSemi(note, p);
+  if (PZ.note >= 0) releasePad(PZ.pad);
+  PZ.note = note; PZ.pad = i; trigger(i, vel, null, true, 0, semi);
+  $('#pzNote').textContent = NOTE_N[((note % 12) + 12) % 12] + Math.floor(note/12 - 1);
+  /* grabando: queda escrita como nota en el patrón, con su largo */
+  if (rec && playing){
+    const sd = 60/bpm/4, raw = ((((ctx.currentTime - barStart)/sd) % total()) + total()) % total(), q = snap ? Math.round(raw) % total() : Math.floor(raw);
+    if (!PZ.rec) pushUndo();
+    patterns[pat][i][q] = Math.max(0.2, vel); SR(i)[q] = semi; LR(i)[q] = 1; CR(i)[q] = 0; RR(i)[q] = 0; OR(i)[q] = snap ? 0 : +(raw - q).toFixed(3);
+    PZ.rec = {i, q, t:ctx.currentTime};
+  }
+}
+function pzOff(){
+  if (PZ.note < 0) return; releasePad(PZ.pad);
+  if (PZ.rec && ctx){ const sd = 60/bpm/4, ln = (ctx.currentTime - PZ.rec.t)/sd; LR(PZ.rec.i)[PZ.rec.q] = clamp(+(snap ? Math.max(gridDiv, Math.round(ln/gridDiv)*gridDiv) : Math.max(0.25, ln)).toFixed(3), 0.1, total()); if (PZ.rec.i === sel){ paintSteps(); } save(); PZ.rec = null; }
+  PZ.note = -1; $('#pzNote').textContent = '–';
+}
+function pzTick(){
+  PZ.an.getFloatTimeDomainData(PZ.buf);
+  let s = 0; for (let i = 0; i < PZ.buf.length; i++) s += PZ.buf[i]*PZ.buf[i];
+  const rms = Math.sqrt(s/PZ.buf.length), gate = 0.004 + (1 - PZ.sens)*0.06;
+  $('#pzLvl').style.width = Math.min(100, rms/0.2*100) + '%'; $('#pzGate').style.left = Math.min(100, gate/0.2*100) + '%';
+  if (rms < gate){ if (++PZ.quiet > 6) pzOff(); PZ.cand = -1; return; }
+  PZ.quiet = 0;
+  const [f, conf] = yin(PZ.buf, ctx.sampleRate);
+  if (!f || conf < 0.8) return;
+  const midi = 69 + 12*Math.log2(f/440) + PZ.oct*12, n = Math.round(midi);
+  $('#pzHz').textContent = f.toFixed(1) + ' Hz · ' + ((midi - n)*100 > 0 ? '+' : '') + Math.round((midi - n)*100) + ' cents';
+  /* estabilidad: la nota tiene que repetirse unas lecturas antes de sonar, menos si el deslizamiento está bajo */
+  if (n === PZ.cand) PZ.candN++; else { PZ.cand = n; PZ.candN = 1; }
+  const need = 1 + Math.round(PZ.glide*4);
+  if (PZ.candN >= need && n !== PZ.note) pzOn(n, clamp(0.45 + rms*4, 0.3, 1));
+}
+[['pzkDet','sens','Sensible',0,1,0.01,0.35],['pzkDet','glide','Estable',0,1,0.01,0.4],['pzkNote','oct','Octava',-2,2,1,0,1],['pzkMon','hear','Volumen',0,1,0.01,0]].forEach(([box, key, lab, a, b, st, def, bi]) => {
+  const l = document.createElement('label'); l.className = 'kf'; const kn = document.createElement('span'); kn.className = 'kn'; const sp = document.createElement('span'); sp.textContent = lab;
+  const inp = document.createElement('input'); inp.type = 'range'; inp.min = a; inp.max = b; inp.step = st; inp.value = def; inp.id = 'pz-' + key; inp.dataset.def = def; if (bi) inp.dataset.bi = 1;
+  inp.addEventListener('input', () => { PZ[key] = +inp.value; if (key === 'hear' && PZ.mon) PZ.mon.gain.setTargetAtTime(PZ.hear, ctx.currentTime, 0.03); });
+  l.appendChild(kn); l.appendChild(sp); l.appendChild(inp); $('#' + box).appendChild(l); knobify(inp);
+});
+function pzPadName(){ const p = pads[sel]; $('#pzPad').textContent = (sel + 1) + (p && p.name ? ' · ' + p.name : ''); }
+$('#pzBtn').addEventListener('click', () => { const w = $('#pzWin'); w.hidden = !w.hidden; $('#pzBtn').classList.toggle('on', !w.hidden); pzPadName(); if (!w.hidden && !PZ.on) pzStart(); });
+$('#pzClose').addEventListener('click', () => { $('#pzWin').hidden = true; $('#pzBtn').classList.remove('on'); pzStop(); });
+$('#pzOn').addEventListener('click', () => { if (PZ.on) pzStop(); else pzStart(); });
+$('#pzIn').addEventListener('change', () => { if (PZ.on){ pzStop(); pzStart(); } });
+(() => { const w = $('#pzWin'), h = $('#pzHead'); let d = null;
+  h.addEventListener('pointerdown', e => { if (e.target.closest('input,button,select')) return; d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!d) return; w.style.left = clamp(e.clientX - d[0], 0, innerWidth - 160) + 'px'; w.style.top = clamp(e.clientY - d[1], 0, innerHeight - 50) + 'px'; });
+  h.addEventListener('pointerup', () => { d = null; });
+})();
 async function ytCapture(){
   if (ytCap){ stopCapture(); return; }
   if (capStream) stopCapture();
@@ -5570,6 +5679,7 @@ VERS.forEach(v => { const li = document.createElement('li'); const b = document.
 $('#verBtn').addEventListener('click', () => { const l = $('#verList'); l.hidden = !l.hidden; $('#verBtn').setAttribute('aria-expanded', l.hidden ? 'false' : 'true'); if (!l.hidden) l.scrollIntoView({block:'nearest'}); });
 window.golpeDebug = () => ({level, layers: layers.length, look: activeLook().id, vt: pads.filter(p => p.video).map(p => +p.video.currentTime.toFixed(2))});
 window.golpeDebug.grabar = ms => new Promise(res => { const r = new MediaRecorder(recDest.stream), ch = []; r.ondataavailable = e => ch.push(e.data); r.onstop = async () => { const u8 = new Uint8Array(await new Blob(ch).arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); res(btoa(s)); }; r.start(); setTimeout(() => r.stop(), ms); });
+window.golpeDebug.pz = () => ({note:PZ.note, recording:!!PZ.rec, rec, playing, on:PZ.on});
 window.golpeDebug.tamb = () => TB ? {run:TB.run, k:TB.k, next:+TB.next.toFixed(2), now:+ctx.currentTime.toFixed(2), st:ctx.state, g:TB.out.gain.value, level} : null;
 window.golpeDebug.step = () => step; window.golpeDebug.row = i => patterns[pat][i]; window.golpeDebug.len = i => patterns[pat][N + i]; window.golpeDebug.semi = i => patterns[pat][3*N + i]; window.golpeDebug.subs = i => (pads[i].subs || []).map(c => c ? c.start.toFixed(2) + '-' + c.end.toFixed(2) : '·').join(' ');
 window.golpeDebug.auto = () => Object.keys(autos[pat]).map(k => k + '=' + autos[pat][k].filter(v => v != null).length).join(' '); window.golpeDebug.frame = i => [pads[i].vx, pads[i].vy, pads[i].vz].map(v => +(+v || 0).toFixed(2)).join(' ');

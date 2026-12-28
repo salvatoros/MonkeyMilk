@@ -142,6 +142,15 @@ Con ● grabas en vivo lo que tocas encima de lo que suena, cuantizado si está 
 - El **tono** sube o baja en semitonos.
 - Para que un loop entre a tiempo, el **inicio** tiene que caer en un golpe. Muévelo con el cortador mientras escuchas.
 
+### Voz a notas
+
+Como el *Pitch to MIDI* de la MPC: en la pestaña **Tocar**, **Voz a notas** abre **MonkeyPitch**. Canta, silba o toca la guitarra por el micrófono o la interfaz de audio, y el pad elegido suena siguiendo tus notas, una a la vez.
+
+- Elige la **entrada** arriba. El botón redondo enciende o apaga la escucha.
+- La pantalla muestra la nota, los Hz y cuánto estás desafinado.
+- **Sensible** decide desde qué volumen escucha. **Estable** espera un poco antes de cambiar de nota, para que no salte. **Octava** sube o baja todo. **Volumen** deja oír la entrada en la mezcla.
+- Con **●** grabando y el proyecto sonando, cada nota queda escrita en el piano roll del pad, con su tono y su largo.
+
 ## 11. Acordes y melodías sugeridas
 
 En el pad elegido, el menú **Sugerir que pegue…** escribe una **Melodía**, **Acordes** o un **Bajo** que pegan con lo que ya suena. Analiza las notas del patrón y, si hay clips, también su sonido: la tonalidad y los acordes de cada tramo. También tienes **Acordes listos…** (progresiones conocidas) y **Acordes al azar**.

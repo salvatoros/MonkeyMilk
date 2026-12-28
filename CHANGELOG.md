@@ -4,6 +4,8 @@ Las versiones también se ven dentro del programa, en el pie de página.
 
 ## v1.8 · 21 dic 2026
 
+**Voz a notas (MonkeyPitch)**, como el Pitch to MIDI de la MPC 3.11: canta o toca la guitarra y el pad elegido sigue tus notas; grabando, quedan escritas en el piano roll.
+
 **MonkeyTambó**, un motor de tambores venezolanos aparte, con ventana propia: 10 ritmos de la costa (Cumboto, Quichimba, Caraballeda, Aragüa, Veleño, San Millán, Sangueo, Tarma, Patanemo y Macizón), cinco voces sintetizadas, rejilla editable, sabor, humano y sala, y a tiempo con el proyecto.
 
 **MonkeyMaster**, un masterizador con ventana propia tipo plugin: escucha la mezcla y ajusta solo el ecualizador, el pegamento, la cinta, el estéreo y el limitador hasta el volumen elegido (−14, −11, −9 o −16 LUFS), con espectro, medidores y A/B.
